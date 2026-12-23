@@ -294,3 +294,4 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 .pin-traces b,.pin-traces output {color:var(--trace);font-weight:bold}
 .pin-traces select {min-width:0;width:100%;max-width:110px;border:1px solid #506887;background:#172539;color:#edf5ff;padding:3px;border-radius:5px}
 #input-monitor .pin-traces small {grid-column:1/-1;margin:0}
+#board #input-monitor label {margin:6px 0;font-size:12px;cursor:pointer}

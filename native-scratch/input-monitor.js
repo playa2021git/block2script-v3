@@ -1,4 +1,4 @@
-const names={auto:'自動',analog:'アナログ',digital:'デジタル',touch:'タッチ',off:'OFF'};
+const names={off:'OFF',auto:'自動',analog:'アナログ',digital:'デジタル',touch:'タッチ'};
 const colors=['#ff9287','#5ddfc2','#94baff'];
 const format=(mode,n)=>mode==='touch'?(n?'ON':'OFF'):String(n);
 
@@ -17,7 +17,21 @@ export function virtualPin(board,pin,request) {
     return {mode,value:mode==='touch'?Number(pressed):mode==='analog'?board.analog(pin):Number(board.high(pin))};
 }
 
-function plot(canvas,rows,now) {
+export function axis(rows,zoom) {
+    let low=1023, high=0;
+    if(zoom) for(const row of rows) {
+        if(row.mode!=='analog' && row.points.length) return [0,1023];
+        for(const [,v] of row.points) {
+            low=Math.min(low,Math.round(v*1023));
+            high=Math.max(high,Math.round(v*1023));
+        }
+    }
+    if(low>high) return [0,1023];
+    const padding=Math.max(8,Math.ceil((high-low)/10));
+    return [Math.max(0,low-padding),Math.min(1023,high+padding)];
+}
+
+function plot(canvas,rows,now,zoom) {
     const width=canvas.clientWidth, height=canvas.clientHeight;
     if(!width || !height) return;
     const ratio=Math.min(2,window.devicePixelRatio);
@@ -29,12 +43,13 @@ function plot(canvas,rows,now) {
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.clearRect(0,0,width,height);
     const x=t=>32+(width-40)*(1-(now-t)/30000);
-    const y=v=>9+(height-37)*(1-v);
+    const [low,high]=axis(rows,zoom);
+    const y=v=>9+(height-37)*(high-v*1023)/(high-low);
     ctx.font='10px system-ui';
     ctx.fillStyle='#b3c5dc';
     ctx.strokeStyle='#334860';
     ctx.beginPath();
-    for(const n of [0,512,1023]) {
+    for(const n of [low,Math.round((low+high)/2),high]) {
         ctx.fillText(String(n),2,y(n/1023)+3);
         ctx.moveTo(32,y(n/1023));ctx.lineTo(width-8,y(n/1023));
     }
@@ -64,11 +79,15 @@ export function inputMonitor(pcb,board,device) {
     panel.id='input-monitor';
     panel.innerHTML='<summary>入力モニター</summary><div class="pin-traces"></div>'+
         '<canvas aria-label="直近30秒の入力値"></canvas>'+
+        '<label><input type="checkbox"> アナログの変化を拡大</label>'+
         '<small>アナログ 0〜1023（ブロックは %）<br>デジタル・タッチは下端が0、上端が1</small>'+
         '<div><button type="button">一時停止</button> <button type="button">リセット</button></div>'+
-        '<small>自動は使用中の入力を表示。実機の未使用ピンはデジタル表示です。未接続でも値が変動します。</small>';
+        '<small>P0をアナログにして、金色の端子に指で触れてみよう。未接続でも値は揺れます。確実な接触判定にはタッチを選びます。</small>';
     pcb.after(panel);
     const canvas=panel.querySelector('canvas');
+    const zoom=panel.querySelector('input');
+    let plottedAt=0;
+    zoom.onchange=()=>plot(canvas,rows,plottedAt,zoom.checked);
     const [pause,reset]=panel.querySelectorAll('button');
     function clear(row) {
         row.points=[];
@@ -88,7 +107,7 @@ export function inputMonitor(pcb,board,device) {
         const row={select,current,range,color,pin};
         clear(row);
         select.onchange=()=>{
-            link?.releaseTouch(pin);
+            link?.resetMonitor(pin,select.value);
             clear(row);
             refresh();
         };
@@ -108,7 +127,7 @@ export function inputMonitor(pcb,board,device) {
             rows.forEach(clear);
             for(const row of rows) {
                 row.select.disabled=false;
-                row.select.value='auto';
+                row.select.value='off';
             }
             paused=false;
             pause.textContent='一時停止';
@@ -122,6 +141,7 @@ export function inputMonitor(pcb,board,device) {
         for(const row of rows) {
             const {pin,select,current,range,points}=row;
             const request=select.value;
+            if(request==='off') continue;
             const {mode,value,status}=source==='virtual'?virtualPin(board,pin,request):
                 link?.monitorPin(pin,request) ?? {status:'未接続'};
             while(points.length && now-points[0][0]>30000) points.shift();
@@ -138,7 +158,8 @@ export function inputMonitor(pcb,board,device) {
             const label=mode==='analog'?'アナログ '+Math.round(value*1000/1024)/10+'%':names[mode];
             range.textContent=label+'　最小 '+format(mode,row.min)+'　最大 '+format(mode,row.max);
         }
-        plot(canvas,rows,now);
+        plottedAt=now;
+        plot(canvas,rows,now,zoom.checked);
     }
     refresh();
     panel.ontoggle=refresh;
@@ -150,6 +171,7 @@ export function inputMonitor(pcb,board,device) {
         refresh();
     };
     reset.onclick=()=>{
+        for(const {pin,select} of rows) link?.resetMonitor(pin,select.value);
         rows.forEach(clear);
         plot(canvas,rows,performance.now());
         refresh();

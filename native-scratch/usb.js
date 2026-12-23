@@ -144,12 +144,17 @@ export class Link {
         const ch=32+pin, state=this.pinState[pin];
         if(!monitor) state.lastRead=performance.now();
         if(this.pending.has(ch)) return this.pending.get(ch).promise;
+        const session=state.session;
         let resolve;
         const promise=new Promise(done=>{resolve=done;});
         const finish=bytes=>{
             clearTimeout(timeout);
             this.pending.delete(ch);
-            if(bytes) {
+            // A delayed reply still belongs to the original Scratch read.
+            // Never use it to seed the next graph or its extrema.
+            if(bytes && session===state.session && state.warming) {
+                state.warming=false;
+            } else if(bytes && session===state.session) {
                 state.analog=bytes[0]+256*bytes[1];
                 state.sampled=performance.now();
             }
@@ -168,6 +173,14 @@ export class Link {
     }
     releaseTouch(pin) {
         if(this.pinState[pin]?.monitorTouch) this.command([2,pin,0],true);
+    }
+    resetMonitor(pin,request) {
+        this.releaseTouch(pin);
+        const state=this.pinState[pin];
+        state.session=Symbol();
+        state.sampled=state.digital=state.touch=undefined;
+        state.initialize=request==='analog';
+        state.warming=false;
     }
     monitorPin(pin,request) {
         const state=this.pinState[pin];
@@ -189,7 +202,17 @@ export class Link {
         }
         if(mode==='analog') {
             if(state.mode==='pull') return {status:'プル設定中'};
-            if(request==='analog' && !reading) this.readADC(pin,true);
+            if(request==='analog' && !reading) {
+                if(state.initialize) {
+                    if(this.pending.has(32+pin)) return {status:'準備中'};
+                    // Explicit analog selection on an unclaimed input only.
+                    // Clear residual pull, then discard the first conversion.
+                    this.command([36,pin,0],true);
+                    state.initialize=false;
+                    state.warming=true;
+                }
+                this.readADC(pin,true);
+            }
             if(!(now-state.sampled<500)) return {status:'取得中'};
         }
         return {mode,value:state[mode]};
@@ -218,7 +241,7 @@ export class Link {
         if(state && (adc || id===2 || (id>=33 && id<=37))) {
             const touch=(id===2 && mode) || (id===37 && mode===3);
             state.monitorTouch=!!(monitor && touch);
-            state.mode=touch?'touch':id===37 && mode?'event':id===36?'pull':'digital';
+            state.mode=touch?'touch':id===37 && mode?'event':id===36 && !monitor?'pull':'digital';
             if(!adc) state.lastRead=state.sampled=undefined;
             if(!monitor && (adc || id===36 || ((id===2 || id===37) && mode))) state.held=false;
         }

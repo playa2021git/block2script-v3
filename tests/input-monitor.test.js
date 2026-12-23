@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Link} from '../native-scratch/usb.js';
-import {virtualPin} from '../native-scratch/input-monitor.js';
+import {virtualPin,axis} from '../native-scratch/input-monitor.js';
 
 function serial() {
     const writes=[];
@@ -62,4 +62,48 @@ test('virtual sensor, contact and output use independent values',()=>{
     board.signal=()=>({level:0});
     assert.equal(virtualPin(board,0,'analog').status,'出力中');
     assert.deepEqual(virtualPin(board,1,'off'),{});
+});
+
+test('switching away and back drops old USB replies and the first conversion',()=>{
+    const {link,writes}=serial();
+    const analog=()=>link.monitorPin(0,'analog');
+    const reply=n=>link.accept(32,Uint8Array.of(n&255,n>>8));
+    link.resetMonitor(0,'off');
+    link.monitorPin(0,'off');
+    assert.equal(writes.length,0);
+    link.resetMonitor(0,'analog');
+    analog();
+    assert.deepEqual(writes,[[36,0,0],[224]]);
+    link.resetMonitor(0,'digital');
+    assert.equal(link.monitorPin(0,'digital').value,undefined);
+    link.resetMonitor(0,'analog');
+    reply(140);
+    assert.equal(analog().value,undefined);
+    reply(250);
+    assert.equal(analog().value,undefined);
+    reply(838);
+    assert.equal(analog().value,838);
+    reply(840);
+    assert.equal(writes.filter(([id])=>id===36).length,2);
+    assert.equal(link.monitorPin(2,'digital').value,1);
+});
+
+test('initialization respects the project and does not disable outputs or touch',async()=>{
+    const {link,writes}=serial();
+    await link.command([33,0,1]);
+    await link.command([2,1,1]);
+    await link.command([37,2,2]);
+    for(const pin of [0,1,2]) {
+        link.resetMonitor(pin,'analog');
+        link.monitorPin(pin,'analog');
+    }
+    assert.equal(writes.length,3);
+});
+
+test('zoom preserves raw values and keeps full scale for mixed inputs',()=>{
+    const rows=[{mode:'analog',points:[[0,830/1023],[100,840/1023]]}];
+    assert.deepEqual(axis(rows,true),[822,848]);
+    assert.deepEqual(axis(rows,false),[0,1023]);
+    rows.push({mode:'digital',points:[[0,1]]});
+    assert.deepEqual(axis(rows,true),[0,1023]);
 });

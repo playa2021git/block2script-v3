@@ -118,6 +118,8 @@ try {
     assert.equal(await call('getAnalogValue',{PIN:'0'}),31.4);
     const monitor=page.locator('#input-monitor');
     await monitor.locator('summary').click();
+    assert.deepEqual(await monitor.locator('select').evaluateAll(items=>items.map(el=>el.value)),['off','off','off']);
+    await monitor.locator('select').first().selectOption('analog');
     await page.waitForFunction(()=>document.querySelector('#input-monitor output').value==='322');
     assert.match(await monitor.innerText(),/31\.4%/);
     await monitor.getByText('一時停止',{exact:true}).click();

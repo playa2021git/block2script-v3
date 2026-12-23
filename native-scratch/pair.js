@@ -1,4 +1,4 @@
-import {attachMore} from './more.js';
+import {attachMore,isTMHat} from './more.js';
 import {classroom} from './radio.js';
 
 export function loadStandard(vm) {
@@ -78,10 +78,19 @@ export function simulator(first,dock,pcb,log,visibility) {
     diagnostics.innerHTML='<output></output><br><button type="button">無線テスト 42 を送る</button>';
     const counters=diagnostics.querySelector('output');
     const probe=diagnostics.querySelector('button');
+    const listen=document.createElement('button');
+    listen.type='button';
+    listen.textContent='無線の待受を開始';
+    listen.onclick=first.startListening;
+    probe.before(listen);
     probe.onclick=()=>{
         if(first.board.mode==='sync' && first.listening) first.send('Number',42);
     };
-    pcb.after(banner,diagnostics);
+    const tm=document.createElement('button');
+    tm.type='button';
+    tm.hidden=true;
+    tm.onclick=first.board.startTM;
+    pcb.after(tm,banner,diagnostics);
     const dots=copy.querySelectorAll('i');
     const title=dock.querySelector('strong');
     let second,frame,opening,revision=0,saved='',busy=false,requested=false,dual=false;
@@ -186,7 +195,7 @@ export function simulator(first,dock,pcb,log,visibility) {
         second?.vm.stopAll();
     });
     vm.runtime.on('PROJECT_LOADED',()=>{saved='';revision++;stop();schedule();});
-    let debounce,hasRadio=false,rescan=true;
+    let debounce,hasRadio=false,hasTM=false,rescan=true;
     function schedule() {
         rescan=true;
         if(debounce) return;
@@ -199,7 +208,14 @@ export function simulator(first,dock,pcb,log,visibility) {
     function refresh() {
         if(rescan) {
             hasRadio=usesRadio(vm);
+            hasTM=originals(vm).some(t=>t.blocks.getScripts().some(id=>isTMHat(t.blocks.getBlock(id)?.opcode)));
             rescan=false;
+        }
+        tm.hidden=!hasTM || first.board.mode!=='sync';
+        if(!tm.hidden) {
+            tm.disabled=first.board.tmListening;
+            const label=tm.disabled?'TM2Scratch 実機出力中':'TM2Scratch 実機出力を開始';
+            if(tm.textContent!==label) tm.textContent=label;
         }
         const used=hasRadio || !!vm.b2sDraftRadio;
         const next=used && first.board.mode==='virtual';
@@ -230,12 +246,14 @@ export function simulator(first,dock,pcb,log,visibility) {
             const matched=ready && stats.group===first.group && stats.power===first.power;
             const info=ready ? '基板 G'+stats.group+'　強さ '+stats.power+'\n送信処理 '+stats.tx+' 件　基板受信 '+stats.rx+' 件\n電波強度 '+(stats.rx?stats.rssi+' dBm':'未受信')+(matched?'':'\n設定の反映待ち') : '基板の無線状態を待っています';
             if(counters.value!==info) counters.value=info;
+            listen.hidden=first.listening;
+            probe.hidden=!first.listening;
             probe.disabled=!first.listening || !matched;
             const label='実機 1 台　グループ '+first.group;
             if(title.textContent!==label) title.textContent=label;
             const message=first.listening
                 ? '無線待受中　受信 '+first.received+' 件（作品）'
-                : '両方の端末で緑の旗を押すと無線を受信します。仮想2台は「USB 設定」→「仮想のみ」';
+                : '作品の受信は停止中です。下のボタンで待受を開始するか、緑の旗で作品を実行してください。';
             if(banner.textContent!==message) banner.textContent=message;
             return;
         }

@@ -36,6 +36,19 @@ let tm=await readFile(tmPath,'utf8');
 tm=tm.replace("const formatMessage = require('format-message');", "const formatMessage = require('format-message');\nconst ml5 = require('ml5');");
 tm=tm.replace('this.video.srcObject = stream;\n        });',"this.video.srcObject = stream;\n        }).catch(error => log.warn('TM2Scratch camera: ' + error.message));");
 tm=tm.replace(/        let script = document\.createElement\('script'\);[\s\S]*?document\.head\.appendChild\(script\);/, '        // ml5 is bundled locally at the pinned version.');
+// The VM may never observe an empty label between consecutive predictions.
+// Reset its edge at the same time as TM clears the result. Keep one sound
+// timer per interval so older callbacks cannot erase the next window.
+for (const [kind,opcode] of [['Image','whenReceived'],['Sound','whenReceivedSoundLabel']]) {
+ const reset='this.init'+kind+'ProbableLabels();';
+ const marker='\n                    '+reset;
+ if (!tm.includes(marker)) throw Error('Unexpected TM2 reset '+kind);
+ tm=tm.replace(marker,marker+"\n                    this.runtime.emit('B2S_TM_RESET','tm2scratch_"+opcode+"');");
+}
+const soundUpdate='this.soundProbableLabels = result.slice();';
+if (!tm.includes(soundUpdate)) throw Error('Unexpected TM2 sound callback');
+tm=tm.replace(soundUpdate,soundUpdate+'\n                if (this.b2sSoundPending) return;\n                this.b2sSoundPending = true;')
+     .replace('\n                    this.initSoundProbableLabels();','\n                    this.b2sSoundPending = false;\n                    this.initSoundProbableLabels();');
 await writeFile(tmPath,tm);
 // Official Stretch3 deploy.yml rewrites this endpoint to its CORS-enabled proxy.
 // Patch the source before webpack so local and GitHub Pages builds agree.

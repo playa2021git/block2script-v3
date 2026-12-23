@@ -148,7 +148,7 @@ async function pairedRadio(p,q) {
         await page.waitForFunction(()=>unit.stats?.tx===1 && unit.stats.rx===1 && unit.stats.rssi===-57);
         assert.deepEqual(await page.evaluate(()=>[hw.sent[0],...hw.sent.slice(9,13)]),[0,42,0,0,0]);
     }
-    await p.click('#radio-diagnostics button');
+    await p.getByRole('button',{name:'無線テスト 42 を送る'}).click();
     await q.waitForFunction(()=>unit.received===2 && unit.stats.rx===2);
     await p.waitForFunction(()=>unit.stats.tx===2);
     // A full UTF-8 string occupies bytes 10..28, just before the trimmed padding.
@@ -176,6 +176,9 @@ async function pairedRadio(p,q) {
     await q.waitForFunction(()=>unit.stats?.group===77 && unit.stats.rx===2);
     await q.waitForTimeout(200);
     assert.deepEqual(await q.evaluate(()=>[said,unit.received,unit.read('Number').data]),[[],0,undefined]);
+    await q.getByRole('button',{name:'無線の待受を開始'}).click();
+    await q.evaluate(()=>hw.number(23));
+    await q.waitForFunction(()=>hw.group===77 && said.includes('23') && hw.pixel.filter(Boolean).length===16);
     await q.click('#run');
     await q.waitForFunction(()=>unit.listening && hw.group===1);
     await p.evaluate(async()=>{await unit.setGroup(1);await unit.send('Number',17)});

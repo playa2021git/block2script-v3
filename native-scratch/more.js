@@ -29,6 +29,19 @@ const glyphs = {
 };
 
 // Keep the upstream block parser, event timestamps and percentage conversion.
+const tmHats = new Set(['tm2scratch_whenReceived','tm2scratch_whenReceivedSoundLabel']);
+export const isTMHat = opcode => tmHats.has(opcode);
+
+// Reset only the relevant hats even if the VM skips the empty frame.
+export function resetTMHats(runtime, opcode) {
+    if (!isTMHat(opcode)) return;
+    for (const target of runtime.targets) {
+        for (const id of target.blocks.getScripts()) {
+            if (target.blocks.getBlock(id)?.opcode === opcode) target.updateEdgeActivatedValue(id,false);
+        }
+    }
+}
+
 export function attachMore(vm, device, paint) {
     const original = {};
     for (const key of ['readLightLevel','readTemperature','isButtonPressed','displayText','displayPixels',
@@ -142,6 +155,13 @@ export function attachMore(vm, device, paint) {
     }
     let generation = 0;
     let armed = false;
+    board.tmListening = false;
+    board.startTM = () => {
+        if (!fresh()) return;
+        board.tmListening = true;
+        for (const opcode of tmHats) resetTMHats(vm.runtime,opcode);
+    };
+    vm.runtime.on('B2S_TM_RESET',opcode=>resetTMHats(vm.runtime,opcode));
     let toneActive = false;
     // Microbit More audio command IDs (CMD_AUDIO << 5 plus the operation).
     const STOP_TONE = 96, PLAY_TONE = 97;
@@ -190,6 +210,7 @@ export function attachMore(vm, device, paint) {
         silence();
         stopScroll();
         generation++;
+        board.tmListening = false;
         armed = false;
         toneActive = false;
         clearInputEvents();
@@ -228,13 +249,14 @@ export function attachMore(vm, device, paint) {
     vm.runtime.on('PROJECT_STOP_ALL', () => {
         // Drop any asynchronous command batch authorized before stop.
         generation++;
+        board.tmListening = false;
         armed = false;
         toneActive = false;
         clearInputEvents();
         pending.clear();
     });
-    vm.runtime.on('PROJECT_START', () => { armed = fresh(); });
-    vm.runtime.on('PROJECT_LOADED', () => { armed = false; generation++; clearInputEvents(); });
+    vm.runtime.on('PROJECT_START', () => { board.tmListening = armed = fresh(); });
+    vm.runtime.on('PROJECT_LOADED', () => { board.tmListening = armed = false; generation++; clearInputEvents(); });
     const disconnected = device.onDisconnect?.bind(device);
     device.onDisconnect = () => {
         disconnected?.();
@@ -264,7 +286,10 @@ export function attachMore(vm, device, paint) {
         const thread = util?.thread;
         if (!thread || thread.updateMonitor) return false;
         if (thread.stackClick) return true;
+        // Radio-only listening authorizes the dispatched thread, not other scripts.
+        if (vm.runtime.b2s?.isRadioThread?.(thread)) return true;
         const hat = thread.target.blocks.getBlock(thread.topBlock);
+        if (board.tmListening && isTMHat(hat?.opcode)) return true;
         if (hat?.opcode === 'microbitMore_whenButtonEvent') return true;
         return displayOrSound && (
             (hat?.opcode === 'microbitMore_whenTouchEvent' && hat.fields?.NAME?.value === 'LOGO') ||

@@ -62,6 +62,12 @@ export function classroom(vm,device,board,log) {
             }
             await delay(30);
         },
+        startListening() {
+            unit.listening=physical();
+        },
+        isRadioThread(thread) {
+            return unit.listening && byThread.has(thread);
+        },
         receive(msg) {
             if(!virtual() && !physical()) return;
             unit.received++;
@@ -113,8 +119,9 @@ export function classroom(vm,device,board,log) {
     // while the same project can also drive the physical display.
     vm.runtime.on('PROJECT_STOP_ALL',()=>{
         unit.listening=false;
+        byThread=new WeakMap();
         if(physical()) clearReception();
     });
-    vm.runtime.on('PROJECT_START',()=>{unit.listening=physical();});
+    vm.runtime.on('PROJECT_START',unit.startListening);
     return unit;
 }

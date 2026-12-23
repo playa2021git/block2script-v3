@@ -13,7 +13,8 @@ const context={module:{exports:{}},require:name=>{
  return {};
 },document:{createElement:()=>({})},navigator:{mediaDevices:{getUserMedia:async()=>({}),enumerateDevices:async()=>[]}},setInterval:()=>1,clearTimeout(){},setTimeout:fn=>resets.push(fn),console,fetch:async()=>({json:async()=>({labels,timeStamp:'2026-11-10'})})};
 runInNewContext(source,context);
-const extension=new context.module.exports({ioDevices:{video:{enableVideo(){}}}});
+const events=[];
+const extension=new context.module.exports({emit:(...args)=>events.push(args),ioDevices:{video:{enableVideo(){}}}});
 await extension.setImageClassificationModelURL({URL:'https://example.test/model/'});
 assert.deepEqual(Array.from(extension.getLabelsMenu()).slice(1),labels);
 for(const label of labels){
@@ -26,3 +27,18 @@ for(const label of labels){
  assert.equal(extension.whenReceived({LABEL:label}),false,'Reset allows the next edge to trigger');
 }
 console.log('PASS: production TM2 source loads metadata, retains all five labels, classifies mocked results, evaluates Cat1 hat and resets edges. Inference engine and native VM execution are covered separately by browser test.');
+
+assert.equal(events.filter(([event,op])=>event==='B2S_TM_RESET' && op==='tm2scratch_whenReceived').length,labels.length);
+let deliver;
+extension.soundClassifierEnabled=true;
+extension.soundClassifier={classify:fn=>{deliver=fn;}};
+extension.classifySound();
+for(let i=0;i<2;i++){
+ deliver(null,[{label:'Cat1',confidence:0.99}]);
+ deliver(null,[{label:'Cat1',confidence:0.99}]);
+ assert.equal(extension.whenReceivedSoundLabel({LABEL:'Cat1'}),true);
+ assert.equal(resets.length,1);
+ resets.shift()();
+ assert.equal(extension.whenReceivedSoundLabel({LABEL:'Cat1'}),false);
+ assert.deepEqual(events.pop(),['B2S_TM_RESET','tm2scratch_whenReceivedSoundLabel']);
+}

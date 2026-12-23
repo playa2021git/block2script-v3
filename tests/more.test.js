@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
+import {classroom} from '../native-scratch/radio.js';
 import {attachMore} from '../native-scratch/more.js';
 
 test('a synchronized stack click runs only that stack, preserving stops and session isolation',async()=>{
@@ -85,6 +86,52 @@ test('a synchronized stack click runs only that stack, preserving stops and sess
     thread.stackClick=false;
     device.sendCommandSet([{id:35}],{thread}); // Click did not arm other scripts.
     assert.deepEqual(writes.splice(0),[{id:34}]);
+    const edges=new Map([['tm2scratch_whenReceived',true],['tm2scratch_whenReceivedSoundLabel',true],['other',true]]);
+    const target={blocks:{getScripts:()=>Array.from(edges.keys()),getBlock:opcode=>({opcode})},
+        updateEdgeActivatedValue:(id,value)=>edges.set(id,value)};
+    runtime.targets=[target];
+    const send=topBlock=>device.sendCommandSet([{id:65}],{thread:{target,topBlock}});
+    send('tm2scratch_whenReceived');
+    assert.equal(writes.length,0);
+    board.startTM();
+    assert.deepEqual([...edges.values()],[false,false,true]);
+    for(const id of edges.keys()){send(id);edges.set(id,true);}
+    assert.deepEqual(writes.splice(0),[{id:65},{id:65}]);
+    runtime.emit('B2S_TM_RESET','tm2scratch_whenReceived');
+    assert.deepEqual([...edges.values()],[false,true,true]);
+    runtime.emit('PROJECT_STOP_ALL');
+    send('tm2scratch_whenReceivedSoundLabel');
+    assert.equal(writes.length,0);
+    // Start only radio reception after USB sync, without a green flag.
+    const unit=classroom({runtime},device,board,()=>{});
+    unit.setGroup(77);
+    const packet=new Uint8Array(10);
+    new DataView(packet.buffer).setFloat64(2,42,true);
+    const hats=[];
+    runtime.startHats=opcode=>{
+        const started={...thread};
+        hats.push([opcode,started]);
+        return [started];
+    };
+    unit.receiveUSB(52,Uint8Array.of(77,6,0,0,1,0,200));
+    unit.receiveUSB(49,packet);
+    assert.equal(unit.stats.rx,1);
+    assert.equal(hats.length,0);
+    unit.startListening();
+    assert.equal(unit.group,77);
+    unit.receiveUSB(49,packet);
+    unit.receiveUSB(49,packet);
+    assert.deepEqual(hats.map(([op])=>op),['b2sradio_whenNumber','b2sradio_whenNumber']);
+    const radioThread=hats[0][1];
+    assert.equal(unit.read('Number',radioThread).data,42);
+    device.sendCommandSet([{id:65}],{thread:radioThread});
+    device.sendCommandSet([{id:65}],{thread});
+    assert.deepEqual(writes.splice(0),[{id:65}]);
+    runtime.emit('PROJECT_STOP_ALL');
+    unit.receiveUSB(49,packet);
+    assert.equal(hats.length,2);
+    unit.startListening();
+    assert.equal(unit.isRadioThread(radioThread),false);
     runtime.emit('PROJECT_STOP_ALL');
     device.sendCommand(clickBatch[0]);
     thread.stackClick=true;

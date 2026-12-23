@@ -295,3 +295,37 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 .pin-traces select {min-width:0;width:100%;max-width:110px;border:1px solid #506887;background:#172539;color:#edf5ff;padding:3px;border-radius:5px}
 #input-monitor .pin-traces small {grid-column:1/-1;margin:0}
 #board #input-monitor label {margin:6px 0;font-size:12px;cursor:pointer}
+
+/* View 9 shares the original board and workspace. */
+body[data-view="9"] #scratch-frame {min-width:0;flex:1 1 0}
+body[data-view="9"] #board {max-width:26vw;flex-shrink:0;order:2}
+body[data-view="9"]:is(.debug-stage) #board,body[data-view="9"] #independent {display:none}
+body[data-view="9"] #sprite {max-width:105px}
+#debug-toggle[aria-pressed=true] {background:#14675f;border-color:#4dcbb4}
+#debug-panel:not([hidden]) {display:flex;flex-direction:column;order:1;flex:0 0 clamp(244px,23vw,338px);min-height:0;border-left:1px solid #40516d;background:#132137;color:#eaf2ff;font-size:13px}
+.debug-head {padding:12px 10px 9px;border-bottom:1px solid #344764;background:#20324b}
+.debug-head>div,.debug-head nav {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.debug-head strong {font-size:16px}
+.debug-head span {color:#73e6ca;font-size:12px}
+.debug-head nav {margin:10px 0 6px}
+.debug-head button {font-size:12px;padding:6px;flex:auto}
+.debug-head button[aria-pressed=true] {background:#7254bb;border-color:#ad9de7}
+.debug-scroll {overflow:auto;padding:10px;scrollbar-gutter:stable}
+.debug-status,.debug-tip {white-space:pre-line;line-height:1.6;font-size:12px}
+.debug-status {color:#a7efdb}
+.debug-tip {background:#283b57;padding:9px;border-radius:7px;margin:8px 0}
+.debug-groups summary {padding:9px 2px;cursor:pointer;font-weight:bold}
+.debug-groups details {border-top:1px solid #314361}
+.debug-row {display:block;text-align:left;width:100%;margin-bottom:6px;overflow-wrap:anywhere;background:#20324b;border-color:#334766}
+.debug-row small,.debug-row b {display:block;font-size:11px;color:#b6c9e0}
+.debug-row b {margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.debug-row[data-state=ran] b {color:#7aebca}
+.debug-row[data-state=check] b {color:#ffcd82}
+.debug-row[data-state=error] b {color:#ffaaa4}
+.debug-history ol {padding:0;list-style:none}
+.debug-history li {padding:6px 0;overflow-wrap:anywhere;border-bottom:1px solid #344865}
+@media(max-width:1330px){header .actions{overflow-x:auto;white-space:nowrap}header .actions button{flex-shrink:0}#debug-toggle{order:-1}}
+@media(max-height:790px){
+    body:is([data-view="7"],[data-view="8"]) #input-monitor:not([open]) {padding-block:4px;margin-block:5px}
+}
+.debug-history select {background:#243955;color:inherit;border:1px solid #4b627f;border-radius:6px;padding:5px}

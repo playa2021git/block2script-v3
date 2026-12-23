@@ -1,0 +1,61 @@
+import {chromium} from './qa/node_modules/playwright/index.mjs';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({executablePath:process.env.BLOCK2SCRIPT_BROWSER});
+const page=await browser.newPage({viewport:{width:1366,height:768},locale:'ja-JP'});
+const errors=[];
+page.on('pageerror',error=>{errors.push(error.message);console.error(error.message);});
+page.on('console',m=>{if(m.text().includes('trace ignored')) errors.push(m.text());});
+page.setDefaultTimeout(12000);
+try {
+    await page.goto(process.env.BLOCK2SCRIPT_TEST_URL||'http://127.0.0.1:5175/block2script-v3/');
+    await page.waitForSelector('#debug-toggle');
+    await page.evaluate(()=>{window.vm=document.querySelector('#scratch-frame').contentWindow.scratchNative.vm;});
+    assert.equal(await page.evaluate(()=>!!vm.runtime.b2sTrace),false);
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.insertText(`scratch.script({x:40,y:40},()=>{
+ scratch.event_whenflagclicked({}, {id:"flag"});
+ scratch.control_if({CONDITION:scratch.operator_equals({OPERAND1:1,OPERAND2:2},{id:"eq"}),SUBSTACK:()=>{
+  scratch.looks_say({MESSAGE:"skip"},{id:"skip"});
+ }},{id:"if"});
+ scratch.control_if({CONDITION:scratch.operator_gt({OPERAND1:scratch.microbitMore_getLightLevel({}),OPERAND2:-1}),SUBSTACK:()=>{
+  scratch.looks_say({MESSAGE:"sensor"});
+ }},{id:"yes"});
+ scratch.control_wait({DURATION:0.2},{id:"wait"});
+ scratch.looks_say({MESSAGE:"ok"},{id:"say"});
+});`);
+    await page.click('#validate');
+    await page.click('#apply');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('反映しました'));
+    const snapshot=()=>page.evaluate(()=>JSON.stringify(vm.editingTarget.blocks._blocks));
+    const before=await snapshot();
+    await page.click('#debug-toggle');
+    await page.click('#run');
+    await page.waitForTimeout(800);
+    const panel=page.locator('#debug-panel');
+    if(process.env.DEBUG_SCREENSHOT) await page.screenshot({path:process.env.DEBUG_SCREENSHOT});
+    assert.match(await panel.innerText(),/成立 1回 ／ 不成立 0回/);
+    assert.match(await panel.innerText(),/明るさ/);
+    assert.match(await panel.innerText(),/起動 1回/);
+    assert.match(await panel.innerText(),/成立 0回 ／ 不成立 1回/);
+    const row=s=>panel.locator('.debug-row').filter({hasText:s}).last();
+    assert.equal(await row('skip').locator('b').textContent(),'0回');
+    assert.equal(await row('ok').locator('b').textContent(),'1回');
+    await row('ok').click();
+    await page.frameLocator('#scratch-frame').locator('.b2s-debug-focus').waitFor();
+    await panel.getByText('記録を一時停止').click();
+    await page.click('#run');
+    await page.waitForTimeout(600);
+    assert.equal(await row('ok').locator('b').textContent(),'1回');
+    await panel.getByText('記録を再開').click();
+    await panel.getByText('記録',{exact:true}).click();
+    assert.match(await panel.locator('ol').innerText(),/不成立/);
+    await panel.getByText('リセット').click();
+    assert.equal(await panel.locator('li').count(),0);
+    await panel.getByText('実行画面へ').click();
+    await page.click('#debug-toggle');
+    assert.equal(await page.evaluate(()=>!!vm.runtime.b2sTrace),false);
+    assert.equal(await snapshot(),before);
+    assert.equal(await page.getAttribute('body','data-view'),'1');
+    assert.deepEqual(errors,[]);
+} finally {await browser.close();}

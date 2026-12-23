@@ -13,7 +13,7 @@ try {
         await page.locator('#layouts div button').nth(id-1).click();
         await page.waitForSelector('body[data-view="'+id+'"]');
     };
-    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),8);
+    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),9);
     await pick(3);
     await page.evaluate(async ()=>{
         const native = document.querySelector('iframe').contentWindow.scratchNative;

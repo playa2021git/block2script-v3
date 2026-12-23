@@ -4,6 +4,56 @@ import {createHash} from 'node:crypto';
 const publicBuild=process.env.BLOCK2SCRIPT_PUBLIC_BUILD==='1';
 const base=resolve('stretch3-base'), gui=resolve(base,'scratch-gui-3.6.18');
 async function patch(file,marker,change){const path=resolve(gui,file);let text=await readFile(path,'utf8');if(text.includes(marker))return;await writeFile(path,change(text));}
+// Observe the pinned VM at its existing decision points. Do not wrap
+// primitives or replace promises (extensions cache both across calls).
+await patch('node_modules/scratch-vm/src/engine/execute.js','b2sTrace',source=>{
+    const insert=(marker,extra)=>{
+        if(source.split(marker).length!==2) throw Error('Unexpected VM execution path: '+marker);
+        source=source.replace(marker,marker+extra);
+    };
+    insert('const blockUtility = new BlockUtility();',`
+const trace = (observer, thread, block, value, condition, failed) => {
+    if (thread.updateMonitor) return;
+    try {
+        observer(thread, block.id, block.opcode, value, condition, failed);
+    } catch (error) {
+        log.warn('B2S trace ignored', error);
+    }
+};`);
+    // Predicate hats retire on false or a repeated true level.
+    insert('sequencer.retireThread(thread);\n        }\n    } else {',''); // assert predicate structure
+    source=source.replace('    } else {\n        // In a non-hat',`
+        if (sequencer.runtime.b2sTrace && thread.status !== Thread.STATUS_DONE) {
+            trace(sequencer.runtime.b2sTrace, thread, blockCached);
+        }
+    } else {
+        // In a non-hat`);
+    insert('const ops = blockCached._ops;\n    const length = ops.length;',`
+    if (runtime.b2sTrace && blockCached._isHat && !blockCached._definedBlockFunction) {
+        trace(runtime.b2sTrace, thread, blockCached);
+    }`);
+    insert('    // Promise handlers',`
+    const observer = sequencer.runtime.b2sTrace;`);
+    insert('primitiveReportedValue.then(resolvedValue => {',`
+        if (observer && observer === sequencer.runtime.b2sTrace && !blockCached._isHat) {
+            trace(observer, thread, blockCached, resolvedValue);
+        }`);
+    insert('    }, rejectionReason => {',`
+        if (observer && observer === sequencer.runtime.b2sTrace) {
+            trace(observer, thread, blockCached, null, null, true);
+        }`);
+    insert('        } else if (thread.status === Thread.STATUS_RUNNING) {',`
+            if (runtime.b2sTrace && !opCached._isHat) {
+                trace(runtime.b2sTrace, thread, opCached, primitiveReportedValue, argValues.CONDITION);
+            }`);
+    insert('const primitiveReportedValue = blockFunction(argValues, blockUtility);',`
+        if (runtime.b2sTrace && thread.status !== Thread.STATUS_RUNNING &&
+            (opCached.opcode === 'control_wait_until' || opCached.opcode === 'control_stop' ||
+             opCached.opcode === 'control_delete_this_clone')) {
+            trace(runtime.b2sTrace, thread, opCached, primitiveReportedValue, argValues.CONDITION);
+        }`);
+    return source;
+});
 const extensions=[
  {id:'speech2scratch',name:'Speech2Scratch',repo:'champierre/speech2scratch',commit:'b6d0f4ed9d349d620c0ccba74acf75e90505d09b',license:'AGPL-3.0',camera:false,microphone:true},
  {id:'tm2scratch',name:'TM2Scratch',repo:'champierre/tm2scratch',commit:'d018790a8afbb2bfc793ea6b8b5ef4b4e5abbd1e',license:'AGPL-3.0',camera:true},

@@ -1,3 +1,4 @@
+import {debugPanel} from './debug-panel.js';
 import {inputMonitor} from './input-monitor.js';
 import {installPickers} from './pickers.js';
 import {loadStandard,simulator,extraInputs} from './pair.js';
@@ -273,19 +274,35 @@ export function setupLayouts(native) {
             }).join('');
         }).join('');
     }
-    let view = 1;
+    let view = 1, previousView=1;
+    const debugButton=document.createElement('button');
+    debugButton.id='debug-toggle';
+    debugButton.textContent='動作チェック';
+    debugButton.hidden=true;
+    $('#diagnose').before(debugButton);
+    debugButton.onclick=()=>layout(view===9?previousView:9);
+    const resizeFrame=()=>requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
+    const debugging=debugPanel(native,dock,()=> 'HEX '+firmwareVersion+'　送信 '+sent+'件 ／ 応答 '+replies+'件',show=>{
+        document.body.classList.toggle('debug-stage',show);
+        doc.body.classList.toggle('debug-stage',show);
+        resizeFrame();
+    });
     const names = ['① 標準','② Scratch','③ 比較','④ Script','⑤ ブロック＋基板','⑥ Script＋基板',
-        '⑦ ブロック＋実行＋基板','⑧ Script＋実行＋基板'];
+        '⑦ ブロック＋実行＋基板','⑧ Script＋実行＋基板','⑨ 動作チェック'];
     const previews = [['ブロック','実行','Script'],['ブロック','実行'],['ブロック','Script'],
         ['Script','実行'],['ブロック','基板'],['Script','基板'],
-        ['ブロック','実行','基板'],['Script','実行','基板']];
+        ['ブロック','実行','基板'],['Script','実行','基板'],['ブロック','診断','基板']];
     function layout(id) {
         if (id > 4 && !board) return;
+        if(id===9 && view!==9) previousView=view;
         view = id;
+        debugButton.textContent=id===9?'診断を終了':'動作チェック';
+        debugButton.setAttribute('aria-pressed',id===9);
+        debugging(id===9);
         document.body.dataset.view = id;
         $('#choose').textContent = names[id-1]+' ▾';
-        $('#sprite').hidden = ![3,5,6].includes(id);
-        const code = ![2,5,7].includes(id);
+        $('#sprite').hidden = ![3,5,6,9].includes(id);
+        const code = ![2,5,7,9].includes(id);
         $('#panel').hidden = !code;
         $('#panel').style.display = code ? 'flex' : 'none';
         $('#resize').hidden = id !== 1;
@@ -294,7 +311,7 @@ export function setupLayouts(native) {
         dock.hidden = id < 5 && !radioVisible;
         $('#compact').hidden = id !== 3 || !board;
         document.body.classList.remove('compact');
-        $('#palette').hidden = ![3,7].includes(id);
+        $('#palette').hidden = ![3,7,9].includes(id);
         doc.body.classList.toggle('compare',id === 3);
         doc.body.classList.toggle('combined',id===1);
         style.textContent = `
@@ -304,11 +321,13 @@ export function setupLayouts(native) {
             .combined.radio-board [class*="gui_editor-wrapper_"] {flex:1 1 0!important;min-width:0}
             .compare .blocklyFlyout,.compare .blocklyToolboxDiv,
             .compare .blocklyFlyoutScrollbar {visibility:hidden}
-            ${id === 7 ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
+            .b2s-debug-focus > .blocklyPath {stroke:#ffc72c!important;stroke-width:5px!important}
+            ${id===9 ? 'body:not(.debug-stage) [class*="gui_stage-and-target-wrapper_"]{display:none!important}' : ''}
+            ${id === 7 || id === 9 ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
         ` + ([3,5].includes(id) ? '[class*="gui_stage-and-target-wrapper_"]{display:none!important}' :
             [4,8].includes(id) ? '[class*="gui_editor-wrapper_"]{display:none!important}' : '');
         requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
-        try { localStorage.setItem('b2s.v3.view',id); } catch {}
+        if(id!==9) try { localStorage.setItem('b2s.v3.view',id); } catch {}
     }
     names.forEach((name,index)=>{
         const button = document.createElement('button');
@@ -317,7 +336,7 @@ export function setupLayouts(native) {
         button.onclick = ()=>{
             $('#layouts').close();
             layout(index+1);
-            if (index >= 4 && board.mode === 'idle') $('#connection').showModal();
+            if (index >= 4 && index < 8 && board.mode === 'idle') $('#connection').showModal();
         };
         $('#layouts div').append(button);
     });
@@ -452,7 +471,7 @@ export function setupLayouts(native) {
     layout([1,2,3,4].includes(saved) ? saved : 1);
     let targets;
     function refreshBoard() {
-        if (!controls.isConnected) return clearInterval(timer);
+        if (!controls.isConnected) {debugging(false);return clearInterval(timer);}
         const device = vm.runtime.peripheralExtensions.microbitMore;
         if (!$('#sprite').hidden && vm.editingTarget) {
             const list = vm.runtime.targets.filter(t=>t.isOriginal).map(t=>[t.getName(),t.id]);
@@ -469,6 +488,7 @@ export function setupLayouts(native) {
             board.simulate();
             refreshPair=simulator(classroom(vm,device,board,log),dock,pcb,log,showDock);
             refreshInputs=inputMonitor(pcb,board,device);
+            debugButton.hidden=false;
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;

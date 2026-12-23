@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort --configLoader native",
     "build": "node native-scratch/build.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "test": "node tests/native-bridge.test.js && node tests/correspondence.test.js && node tests/stretch-loader.test.js && node tests/safety.test.js && node tests/recovery.test.js && node tests/lesson-tools.test.js && node tests/extension-registry.test.js && node --test tests/auto-variables.test.js tests/input-monitor.test.js",
+    "test": "node tests/native-bridge.test.js && node tests/correspondence.test.js && node tests/stretch-loader.test.js && node tests/safety.test.js && node tests/recovery.test.js && node tests/lesson-tools.test.js && node tests/extension-registry.test.js && node --test tests/auto-variables.test.js tests/input-monitor.test.js tests/debug-store.test.js",
     "setup:native": "node native-scratch/setup.mjs",
     "build:stretch3": "node stretch3-base/build.mjs",
     "test:auto-variables": "node stretch3-base/auto-variables.test.mjs && node stretch3-base/auto-variable-safety.test.mjs",

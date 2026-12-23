@@ -45,7 +45,7 @@ try {
             loaded:['microbitMore','b2sradio','b2sscale','tm2scratch','posenet2scratch'].map(id=>vm.extensionManager.isExtensionLoaded(id)),
             stored:JSON.parse(vm.toJSON()).extensions};
     });
-    assert.deepEqual(start,{modes:8,loaded:[true,true,true,false,false],stored:[]});
+    assert.deepEqual(start,{modes:9,loaded:[true,true,true,false,false],stored:[]});
     const blank=await save();
     const download=page.waitForEvent('download');
     await page.click('#help');

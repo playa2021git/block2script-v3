@@ -116,6 +116,17 @@ try {
     await page.selectOption('#part0','soil');
     await page.locator('#parts input').first().fill('322');
     assert.equal(await call('getAnalogValue',{PIN:'0'}),31.4);
+    const monitor=page.locator('#input-monitor');
+    await monitor.locator('summary').click();
+    await page.waitForFunction(()=>document.querySelector('#input-monitor output').value==='322');
+    assert.match(await monitor.innerText(),/31\.4%/);
+    await monitor.getByText('一時停止',{exact:true}).click();
+    await page.locator('#parts input').first().fill('600');
+    await page.waitForTimeout(250);
+    assert.equal(await monitor.locator('output').first().innerText(),'322');
+    await monitor.getByText('再開',{exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#input-monitor output').value==='600');
+    await monitor.locator('summary').click();
     await page.selectOption('#part1','pump');
     await page.waitForSelector('#shield');
     await page.selectOption('#part2','vibrator');

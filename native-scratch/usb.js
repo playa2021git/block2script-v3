@@ -39,12 +39,13 @@ function describeOutput([id,detail,lo,hi]) {
     if(id===64 || id===67) return '画面 '+value+'点';
     return value ? '音 '+value+' Hz（'+Math.round(detail*100/255)+'%）' : '音を停止';
 }
-class Link {
+export class Link {
     values=new Map();
     listeners=new Map();
     pending=new Map();
     decoder=new Decoder();
     driven=new Set();
+    pinState=[0,1,2].map(()=>({mode:'digital'}));
     closed=false;
     verified=false;
     constructor(device,report,receive,output) {
@@ -119,8 +120,12 @@ class Link {
         if(ch===1 && bytes.length===7) {
             this.lastState=performance.now();
             this.values.set(ch,bytes);
+            this.pinState.forEach((state,pin)=>{
+                state.digital=(bytes[0]>>pin)&1;
+                state.touch=(bytes[3]>>pin)&1;
+            });
         } else if(ch===2 && bytes.length===18) this.values.set(ch,bytes);
-        else if(ch>=32 && ch<=34 && bytes.length===2) this.pending.get(ch)?.({message:encode(bytes)});
+        else if(ch>=32 && ch<=34 && bytes.length===2) this.pending.get(ch)?.finish(bytes);
         else if(ch===49 || ch===50 || ch===52) this.receive(ch,bytes);
         else if(ch===51 && bytes.length===4 && outputIds.includes(bytes[0])) this.output('reply',describeOutput(bytes));
         else if(bytes.length===20) this.listeners.get(ch)?.(encode(bytes));
@@ -128,18 +133,66 @@ class Link {
     startNotifications(_,id,fn) { this.listeners.set(channel(id),fn); return Promise.resolve(); }
     async read(_,id) {
         const ch=channel(id);
-        if(ch>=32 && ch<=34) {
-            return new Promise(resolve=>{
-                const done=value=>{clearTimeout(timeout);this.pending.delete(ch);resolve(value);};
-                const timeout=setTimeout(()=>done(null),350);
-                this.pending.set(ch,done);
-                this.command([224+ch-32]);
-            });
-        }
+        if(ch>=32 && ch<=34) return this.readADC(ch-32);
         const value=this.values.get(ch);
         // Only a new state frame can keep the output guard armed.
         if(ch===1) this.values.delete(1);
         return value ? {message:encode(value)} : null;
+    }
+    // Share one in-flight conversion between the VM and the graph.
+    readADC(pin,monitor=false) {
+        const ch=32+pin, state=this.pinState[pin];
+        if(!monitor) state.lastRead=performance.now();
+        if(this.pending.has(ch)) return this.pending.get(ch).promise;
+        let resolve;
+        const promise=new Promise(done=>{resolve=done;});
+        const finish=bytes=>{
+            clearTimeout(timeout);
+            this.pending.delete(ch);
+            if(bytes) {
+                state.analog=bytes[0]+256*bytes[1];
+                state.sampled=performance.now();
+            }
+            resolve(bytes ? {message:encode(bytes)} : null);
+        };
+        const timeout=setTimeout(()=>finish(null),350);
+        this.pending.set(ch,{finish,promise});
+        this.command([224+pin],monitor);
+        return promise;
+    }
+    digitalRead(pin) {
+        const state=this.pinState[pin];
+        if(!state) return;
+        state.digitalAt=performance.now();
+        this.releaseTouch(pin);
+    }
+    releaseTouch(pin) {
+        if(this.pinState[pin]?.monitorTouch) this.command([2,pin,0],true);
+    }
+    monitorPin(pin,request) {
+        const state=this.pinState[pin];
+        if(!this.isConnected()) return {status:'未接続'};
+        if(request!=='touch') this.releaseTouch(pin);
+        if(request==='off') return {};
+        if(this.driven.has(pin) || state.held) return {status:'出力中'};
+        if(state.mode==='event') return {status:'イベント中'};
+        const now=performance.now();
+        const reading=now-state.lastRead<500;
+        if(!reading && now-state.digitalAt<500 && state.mode!=='touch')
+            return {mode:'digital',value:state.digital};
+        const mode=state.mode==='touch' ? 'touch' : reading ? 'analog' :
+            request==='auto' ? 'digital' : request;
+        if(mode==='touch' && state.mode!=='touch') {
+            if(state.mode==='pull' || this.pending.has(32+pin)) return {status:'使用中'};
+            this.command([2,pin,1],true);
+            return {status:'準備中'};
+        }
+        if(mode==='analog') {
+            if(state.mode==='pull') return {status:'プル設定中'};
+            if(request==='analog' && !reading) this.readADC(pin,true);
+            if(!(now-state.sampled<500)) return {status:'取得中'};
+        }
+        return {mode,value:state[mode]};
     }
     async refreshInputs() {
         // The upstream timer skips reads while a batch holds bleBusy. Consume
@@ -148,13 +201,27 @@ class Link {
         await this.device.updateState();
         if(this.isConnected() && !this.device.bleBusy) await this.device.updateMotion();
     }
-    async command(data) {
+    async command(data,monitor=false) {
         if(!this.isConnected()) return;
         const [id,pin,mode]=data;
         if(id===33 || id===34 || id===35) this.driven.add(pin);
         if(id===36 || ((id===2 || id===37) && mode)) this.driven.delete(pin);
         if(id>=224 && id<=226) this.driven.delete(id-224);
-        if(id===241) this.driven.clear();
+        // STOP holds driven pins low in the firmware until an explicit
+        // program read. A background ADC request must leave them alone.
+        if(id===241) {
+            for(const p of this.driven) if(this.pinState[p]) this.pinState[p].held=true;
+            this.driven.clear();
+        }
+        const adc=id>=224 && id<=226;
+        const state=this.pinState[adc?id-224:pin];
+        if(state && (adc || id===2 || (id>=33 && id<=37))) {
+            const touch=(id===2 && mode) || (id===37 && mode===3);
+            state.monitorTouch=!!(monitor && touch);
+            state.mode=touch?'touch':id===37 && mode?'event':id===36?'pull':'digital';
+            if(!adc) state.lastRead=state.sampled=undefined;
+            if(!monitor && (adc || id===36 || ((id===2 || id===37) && mode))) state.held=false;
+        }
         try {
             await this.writer.write(packet(data));
             if(!this.closed && outputIds.includes(data[0])) this.output('sent');
@@ -177,7 +244,7 @@ class Link {
         return this.closing;
     }
     async release(stop) {
-        for(const finish of this.pending.values()) finish(null);
+        for(const {finish} of this.pending.values()) finish(null);
         try {await this.reader?.cancel();} catch {}
         await stop;
         this.reader?.releaseLock();

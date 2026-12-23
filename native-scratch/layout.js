@@ -1,3 +1,4 @@
+import {inputMonitor} from './input-monitor.js';
 import {installPickers} from './pickers.js';
 import {loadStandard,simulator,extraInputs} from './pair.js';
 import {classroom} from './radio.js';
@@ -81,7 +82,7 @@ export function setupLayouts(native) {
           <input id="magnetic" type="range" min="0" max="500" data-unit=" µT"></label>
       </details>
       <small id="notice"></small>`;
-    let board,connect,refreshPair,radioVisible=false;
+    let board,connect,refreshInputs,refreshPair,radioVisible=false;
     const trace=document.createElement('output');
     trace.id='traffic';
     trace.hidden=true;
@@ -467,6 +468,7 @@ export function setupLayouts(native) {
             board = attachMore(vm,device,values=>dots.forEach((dot,i)=>dot.style.opacity=(values[i]||0)/255));
             board.simulate();
             refreshPair=simulator(classroom(vm,device,board,log),dock,pcb,log,showDock);
+            refreshInputs=inputMonitor(pcb,board,device);
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;
@@ -474,6 +476,7 @@ export function setupLayouts(native) {
         }
         board.poll();
         refreshPair();
+        refreshInputs();
         $('#usb').disabled=board.mode==='connecting';
         if(board.mode==='sync') {
             const value=vm.runtime.b2s.scaleConnected()?'重量 '+vm.runtime.b2s.weight()+' g':'重量センサ 未接続';

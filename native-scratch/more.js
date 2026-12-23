@@ -402,9 +402,13 @@ export function attachMore(vm, device, paint) {
             z: -Math.cos(r) * Math.cos(p), absolute: 1
         })[axis]);
     });
-    intercept('readAnalogIn', async pin => {
+    board.analog = pin => {
         const port = board.ports[pin];
-        return port?.part === 'soil' ? port.value : 0;
+        return port?.part === 'soil' ? port.value : board.high(pin) ? 1023 : 0;
+    };
+    intercept('readAnalogIn', async pin => {
+        signal(pin).analogAt=performance.now();
+        return board.analog(pin);
     });
     if (device.setPullMode) intercept('setPullMode',(pin,pull)=>{
         Object.assign(signal(pin),{pull,level:undefined,angle:null});
@@ -450,7 +454,10 @@ export function attachMore(vm, device, paint) {
         return new Promise(resolve => setTimeout(resolve, 30));
     };
     device.readDigitalLevel = pin => {
-        if (!virtual()) return original.readDigitalLevel(pin);
+        if (!virtual()) {
+            device._ble?.digitalRead?.(pin);
+            return original.readDigitalLevel(pin);
+        }
         const port = board.ports[pin];
         if (port?.part === 'pir') return Number(port.motion);
         const state=signal(pin);

@@ -284,3 +284,13 @@ body[data-view="8"] #panel {flex:1;min-width:0;max-width:none}
 .song-grid button.playing {outline:2px solid #182b48}
 .melody-picker input {font:16px monospace;width:100%;margin-bottom:12px;padding:7px;border-radius:5px;border:1px solid #aebbcc}
 .melody-picker small {display:block;margin-top:9px;color:#4e627c}
+
+#input-monitor {margin:10px 0;padding:8px;background:#203249;border:1px solid #3b526d;border-radius:9px;font-size:12px;font-variant-numeric:tabular-nums}
+#input-monitor summary {cursor:pointer;color:#cbdef6;text-align:left;font-weight:700;font-size:14px}
+#input-monitor canvas {display:block;width:100%;height:142px;background:#111e30;border-radius:6px}
+#input-monitor small {display:block;font-size:11px;line-height:1.5;margin:5px 0}
+#input-monitor button {margin:3px 0;padding:5px 9px}
+.pin-traces>div {display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;margin:8px 0;text-align:left;border-left:3px solid var(--trace);padding-left:6px}
+.pin-traces b,.pin-traces output {color:var(--trace);font-weight:bold}
+.pin-traces select {min-width:0;width:100%;max-width:110px;border:1px solid #506887;background:#172539;color:#edf5ff;padding:3px;border-radius:5px}
+#input-monitor .pin-traces small {grid-column:1/-1;margin:0}

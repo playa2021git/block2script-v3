@@ -33,7 +33,7 @@ if(publicBuild){
  for(const name of ['scratch-gui-v3.6.18','stretch3-source','speech2scratch','tm2scratch','ml2scratch','posenet2scratch','microbitMore'])await cp('stretch3-base/'+name+'.tar.gz',resolve(out,'source/upstream',name+'.tar.gz'));
  await writeFile(resolve(out,'source/index.html'),'<meta charset="utf-8"><h1>Block2Script corresponding source</h1><p><a href="https://github.com/playa2021git/block2script-v3">Application source, pinned lockfiles, modification and build scripts</a></p><p>Upstream source archives and checksums: <a href="../licenses/THIRD_PARTY_NOTICES.md">third-party notices</a>. Camera Selector is excluded.</p>'+['scratch-gui-v3.6.18','stretch3-source','speech2scratch','tm2scratch','ml2scratch','posenet2scratch','microbitMore'].map(n=>'<p><a href="upstream/'+n+'.tar.gz">'+n+'</a></p>').join(''));
 }
-for(const file of ['usb.js','pair.js','radio.js','classroom.cjs','music.cjs','music.js','pickers.js'])await cp('native-scratch/'+file,out+'/source/'+file);
+for(const file of ['usb.js','input-monitor.js','pair.js','radio.js','classroom.cjs','music.cjs','music.js','pickers.js'])await cp('native-scratch/'+file,out+'/source/'+file);
 await mkdir(out+'/firmware',{recursive:true});
 for(const file of ['B2SV3.hex','main.ts','pxt.json','MiniScales-LICENSE.txt','MakeCode-LICENSE.txt','CODAL-LICENSE.txt','nRF5-LICENCE.txt','PROTOCOL.md'])await cp('firmware/'+file,out+'/firmware/'+file);
 await cp('examples',out+'/examples',{recursive:true});

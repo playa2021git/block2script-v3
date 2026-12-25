@@ -21,7 +21,7 @@
 | 傾き・加速度・方位 | 角度は getPitch / getRoll、加速度は getAcceleration、方位は getCompassHeading。単位を混ぜない |
 | 人感 HC-SR505 | 指定端子の microbitMore_isPinHigh。P0は PIN:"0"。信号の極性に注意 |
 | 土壌水分 | getAnalogValue は入力レベル。土の水分率へは乾燥時・湿潤時の実測校正が必要。両値が同じなら換算しない |
-| HC-SR04 | 5V版はEchoの電圧変換・共通GND必須。b2ssonar_start({TRIG:"P0",ECHO:"P1"}) の後、b2ssonar_valid({}) で有効性を確認。無効時は距離0、nearとfarは偽。実機精度は要確認。 |
+| HC-SR04 | 5V版はEchoの電圧変換・共通GND必須。b2ssonar_start({TRIG:"P0",ECHO:"P1"}) の後、b2ssonar_valid({}) で有効性を確認。無効時は距離0、nearとfarは偽。共通HEX 1.0.3で実機測距の報告あり。実機の端子未指定時は確認。仮想基板はTrig=P0、Echo=P1。 |
 | 重量センサ | 「通信ラベル weight」という旧案内があっても対応機器には b2sscale_connected / weight / tare を優先。P19・P20はI2C配線で、PIN引数へ渡さない |
 | 内蔵5×5 LED | microbitMore_displayMatrix、displayText、displayClear。月などの名前は03の25桁を転記。外付けLEDは指定端子で制御 |
 | スピーカー | 拍や旋律なら b2smusic_、従来のHzと音量なら microbitMore_playTone と stopTone。端末で鳴らす希望と区別 |

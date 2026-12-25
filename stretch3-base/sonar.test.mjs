@@ -47,6 +47,7 @@ try {
     });
     assert.deepEqual(start,{modes:9,loaded:[true,true,true,true,false,false],stored:[]});
     await evaluate(()=>first.board.simulate());
+    await page.frameLocator("#scratch-frame").getByText("超音波距離センサ",{exact:true}).first().click();
     await edit(await readFile('examples/sonar.b2s','utf8'));
     await apply();
     const data=await save('sonar');

@@ -39,9 +39,15 @@ await page.evaluate(()=>{
 });
 const expectBits=bits=>page.waitForFunction(expected=>window.bits()===expected,bits,{timeout:4000});
 const dark='0'.repeat(25),moon='0011001100011000110100110';
-const press=()=>page.evaluate(()=>{board.press('A',true);board.press('A',false);});
+const press=async()=>{
+    await page.evaluate(()=>board.press('A',true));
+    await page.waitForTimeout(120);
+    await page.evaluate(()=>board.press('A',false));
+};
 async function simulate(code){
     await page.click('#run');
+    // Let flag scripts initialize the group and variables before injecting input.
+    await page.waitForTimeout(300);
     if(code.includes('microbitMore_isPinHigh')){
         await page.evaluate(()=>{board.light=0;board.setInput(0,1);});
         await expectBits('1'.repeat(25));

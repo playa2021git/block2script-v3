@@ -34,7 +34,7 @@ jobs:
       - run: npm run setup:upstream
       - run: npm run setup:gui
       - run: npm test
-      - run: node --test tests/more.test.js tests/music.test.js
+      - run: node --test tests/more.test.js tests/music.test.js tests/sonar.test.js
       - run: npm run build:pages
       - run: npm ci --prefix stretch3-base/qa
       - run: ./stretch3-base/qa/node_modules/.bin/playwright install --with-deps chromium
@@ -44,6 +44,7 @@ jobs:
         run: |
           node scripts/serve-pages.mjs &
           node stretch3-base/classroom.test.mjs
+          node stretch3-base/sonar.test.mjs
           node stretch3-base/music.test.mjs
           node stretch3-base/usb.test.mjs
           node stretch3-base/brand.test.mjs

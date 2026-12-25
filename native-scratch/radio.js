@@ -1,3 +1,4 @@
+import {sonar} from './sonar.js';
 import {music} from './music.js';
 const kinds=['Number','String','Value'];
 const encoder=new TextEncoder();
@@ -15,6 +16,7 @@ export function classroom(vm,device,board,log) {
         log(null);
     };
     const reset=()=>{
+        unit.sonar?.stop();
         clearReception();
         unit.listening=false;
         unit.stats=null;
@@ -114,6 +116,7 @@ export function classroom(vm,device,board,log) {
         reset
     };
     vm.runtime.b2s=unit;
+    unit.sonar=sonar(vm.runtime,device,board,log);
     vm.runtime.on('PROJECT_LOADED',reset);
     // USB packets can arrive even after Stop. Dispatch receive hats only
     // while the same project can also drive the physical display.

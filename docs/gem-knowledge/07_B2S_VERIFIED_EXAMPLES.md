@@ -341,3 +341,41 @@ scratch.script({x:20,y:20},()=>{
   scratch.b2smusic_stop({});
 });
 ```
+
+## 超音波距離センサ HC-SR04
+
+仮想基板はP0とP1。実機では5VのEchoを直結せず、電圧変換と共通GNDが必要。測定できない場合は0を表示せず、測定待ちとする。スペースで測定を停止。
+
+```javascript
+scratch.script({x:20,y:20},()=>{
+  scratch.event_whenflagclicked({});
+  scratch.b2ssonar_start({TRIG:"P0",ECHO:"P1"});
+  scratch.control_forever({SUBSTACK:()=>{
+    scratch.control_if_else({CONDITION:scratch.b2ssonar_valid({}),SUBSTACK:()=>{
+      scratch.looks_say({MESSAGE:scratch.operator_join({STRING1:scratch.b2ssonar_distance({}),STRING2:" cm"})});
+    },SUBSTACK2:()=>{
+      scratch.looks_say({MESSAGE:"測定待ち"});
+    }});
+    scratch.control_wait({DURATION:0.2});
+  }});
+});
+scratch.script({x:20,y:390},()=>{
+  scratch.event_whenkeypressed({KEY_OPTION:"space"});
+  scratch.b2ssonar_stop({});
+});
+scratch.script({x:490,y:20},()=>{
+  scratch.event_whenflagclicked({});
+  scratch.control_forever({SUBSTACK:()=>{
+    scratch.control_if_else({CONDITION:scratch.b2ssonar_near({CM:20}),SUBSTACK:()=>{
+      scratch.looks_setsizeto({SIZE:70});
+    },SUBSTACK2:()=>{
+      scratch.control_if_else({CONDITION:scratch.b2ssonar_far({CM:20}),SUBSTACK:()=>{
+        scratch.looks_setsizeto({SIZE:30});
+      },SUBSTACK2:()=>{
+        scratch.looks_setsizeto({SIZE:40});
+      }});
+    }});
+    scratch.control_wait({DURATION:0.2});
+  }});
+});
+```

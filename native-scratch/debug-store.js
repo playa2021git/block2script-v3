@@ -1,6 +1,6 @@
 // Runtime observations only. Never evaluate a reporter to populate the panel.
 const checks=new Set(['control_if','control_if_else','control_wait_until','control_repeat_until','control_while']);
-const inputs=/^(sensing_|microbitMore_(get|is)|microbit_(get|is)|b2sscale_(weight|connected)|b2sradio_(number|text|name|value|strength)|tm2scratch_(get|is|image|sound)|data_(variable|itemoflist))/;
+const inputs=/^(sensing_|microbitMore_(get|is)|microbit_(get|is)|b2ssonar_(near|far|valid|distance)|b2sscale_(weight|connected)|b2sradio_(number|text|name|value|strength)|tm2scratch_(get|is|image|sound)|data_(variable|itemoflist))/;
 const outputs=/^(microbitMore_(setDigitalOut|setAnalogOut|setServo|display|play|stop|send)|microbit_display|b2sradio_send|b2smusic_|sound_(play|stop)|looks_(say|think)|music_play)/;
 const names={
     event_whenflagclicked:'緑の旗が押されたとき',control_if:'もし',control_if_else:'もし／でなければ',

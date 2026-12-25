@@ -79,6 +79,12 @@
     "compatibility": "V3 専用。テンポ 30～300 BPM。メロディは半拍ずつ、C4 D4 E4 F4 G4 A4 B4 C5 と休符 - を空白で区切る。"
   },
   {
+    "id": "b2ssonar", "name": "超音波距離センサ", "permissions": ["serial"],
+    "network": "HC-SR04 は5V電源とEchoの電圧変換が必要。GNDを共通にします。",
+    "externalSave": "測定値は保存しません。",
+    "compatibility": "V3専用。測定できないときは距離0、近い・遠いは両方とも偽。"
+  },
+  {
     "id": "b2sscale",
     "name": "重量センサ",
     "permissions": [

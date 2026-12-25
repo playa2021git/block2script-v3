@@ -28,6 +28,7 @@ export function setupLayouts(native) {
       <dialog id="connection"><h2>micro:bit の接続先</h2>
       <p>切り替えると実行を停止します。実機同期後はブロックの塊をクリックすると、その塊だけを実行します。実行画面の緑の旗を押すと、旗から始まるすべての塊が動きます。</p>
       <p id="usb-message" role="status">通信できる USB ケーブルで micro:bit V2 をつなぎます。</p>
+      <p>HC-SR04（5V）はEchoを直結せず、電圧変換回路を通してください。GNDは共通です。</p>
       <p><a href="${import.meta.env.BASE_URL}firmware/B2SV3.hex?v=${firmwareVersion}" download>先生用・共通 HEX ${firmwareVersion} をダウンロード</a></p>
       <section id="usb-outputs" hidden>
         <strong id="output-count"></strong>

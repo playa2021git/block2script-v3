@@ -89,3 +89,28 @@ class ScratchMicroBit {
     displayText(text,util) { return this.device.displayText(text,120,util); }
 }
 module.exports = {Radio,Scale,ScratchMicroBit};
+
+class Sonar {
+    constructor(runtime) { this.runtime=runtime; }
+    getInfo() {
+        const pin=defaultValue=>({type:'string',menu:'pins',defaultValue});
+        const condition=(opcode,text,args)=>({...command(opcode,text,args),blockType:'Boolean'});
+        return {id:'b2ssonar',name:'超音波距離センサ',color1:'#05799A',color2:'#076784',color3:'#095775',
+            menus:{pins:{items:['P0','P1','P2']}},
+            blocks:[
+                command('start','Trig [TRIG] Echo [ECHO] で測定を開始する',{TRIG:pin('P0'),ECHO:pin('P1')}),
+                reporter('distance','距離（cm）'),
+                condition('near','距離が [CM] cm より近い',{CM:number(20)}),
+                condition('far','距離が [CM] cm より遠い',{CM:number(20)}),
+                condition('valid','距離を測定できている'),
+                command('stop','測定を停止する')
+            ]};
+    }
+    start(a) { this.runtime.b2s.sonar.start(a.TRIG,a.ECHO); }
+    distance() { return this.runtime.b2s.sonar.read(); }
+    near(a) { const cm=this.distance(); return cm>0 && cm<Number(a.CM); }
+    far(a) { const cm=this.distance(); return cm>0 && cm>Number(a.CM); }
+    valid() { return this.distance()>0; }
+    stop() { this.runtime.b2s.sonar.stop(); }
+}
+module.exports.Sonar=Sonar;

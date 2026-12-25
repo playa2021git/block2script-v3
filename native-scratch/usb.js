@@ -117,6 +117,7 @@ export class Link {
             return;
         }
         if(!this.isConnected()) return;
+        if(ch===16 && bytes.length===20) this.sonar?.receive(bytes);
         if(ch===1 && bytes.length===7) {
             this.lastState=performance.now();
             this.values.set(ch,bytes);
@@ -224,9 +225,23 @@ export class Link {
         await this.device.updateState();
         if(this.isConnected() && !this.device.bleBusy) await this.device.updateMotion();
     }
+    async trigger(pin) {
+        if(!this.isConnected() || this.sonar?.trig!==pin) return;
+        // Two complete packets in one write. The HEX executes both commands
+        // in sequence; USB cannot guarantee an exact 10 microsecond width.
+        try {
+            await this.writer.write(Uint8Array.from([...packet([33,pin,1]),...packet([33,pin,0])]));
+        } catch { this.fail(unplug); }
+    }
     async command(data,monitor=false) {
         if(!this.isConnected()) return;
         const [id,pin,mode]=data;
+        if(this.sonar) {
+            const s=this.sonar;
+            const p=id>=224 && id<=226 ? id-224 : id===2 || (id>=33 && id<=37) ? pin : -1;
+            if(id===241) s.stop();
+            else if((p===s.trig || p===s.echo) && !s.configuring) return;
+        }
         if(id===33 || id===34 || id===35) this.driven.add(pin);
         if(id===36 || ((id===2 || id===37) && mode)) this.driven.delete(pin);
         if(id>=224 && id<=226) this.driven.delete(id-224);

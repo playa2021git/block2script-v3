@@ -80,6 +80,15 @@ V3 日本語版。索引は構文そのものではない。正式名の前に s
 - 命令 `b2sscale_tare` 今の重さを 0 g にする ｜ {}
 - 値 `b2sscale_weight` 重さ（g） ｜ {}
 
+### b2ssonar
+
+- 値 `b2ssonar_distance` 距離（cm） ｜ {}
+- 条件 `b2ssonar_far` 距離が [CM] cm より遠い ｜ CM〈math_number〉
+- 条件 `b2ssonar_near` 距離が [CM] cm より近い ｜ CM〈math_number〉
+- 命令 `b2ssonar_start` Trig [TRIG] Echo [ECHO] で測定を開始する ｜ TRIG〈固定 ["P0","P1","P2"]〉 ・ ECHO〈固定 ["P0","P1","P2"]〉
+- 命令 `b2ssonar_stop` 測定を停止する ｜ {}
+- 条件 `b2ssonar_valid` 距離を測定できている ｜ {}
+
 ### microbitMore
 
 - 命令 `microbitMore_displayClear` 画面を消す。 ｜ {}

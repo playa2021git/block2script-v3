@@ -8,7 +8,7 @@ export async function dictionary({blocks},builtins,write){
     const root='docs/gem-knowledge/';
     const files=await readdir(root);
     const labels=JSON.parse(await readFile('scripts/gem-labels.json','utf8'));
-    for(const Ext of [Music,classroom.Radio,classroom.Scale]){
+    for(const Ext of [Music,classroom.Radio,classroom.Scale,classroom.Sonar]){
         const info=new Ext({}).getInfo();
         for(const b of info.blocks) if(b.opcode) labels[info.id+'_'+b.opcode]=b.text;
     }
@@ -22,12 +22,12 @@ export async function dictionary({blocks},builtins,write){
         const b=all[op];
         assert.ok(b,'Missing definition '+op);
         const id=op.split('_')[0];
-        const section=/^(microbitMore|b2sradio|b2smusic|b2sscale)$/.test(id)?3:
+        const section=/^(microbitMore|b2sradio|b2smusic|b2sscale|b2ssonar)$/.test(id)?3:
             id.endsWith('2scratch')?4:['music','pen','text2speech','translate'].includes(id)?5:2;
         assert.equal(builtins.has(op),section<4,op);
         const list=bySection[section];
         if(!list.some(v=>v==='### '+id)) list.push('### '+id);
-        const type=b.output?(/^(b2sscale_connected|tm2scratch_is(Image|Sound)LabelDetected|microbitMore_is.*|operator_(lt|gt|equals|and|or|not|contains)|data_listcontainsitem|sensing_(touchingobject|touchingcolor|coloristouchingcolor|mousedown|keypressed))$/.test(op)?'条件':'値'):!b.previous?'先頭':b.next?'命令':'末尾';
+        const type=b.output?(/^(b2sscale_connected|b2ssonar_(near|far|valid)|tm2scratch_is(Image|Sound)LabelDetected|microbitMore_is.*|operator_(lt|gt|equals|and|or|not|contains)|data_listcontainsitem|sensing_(touchingobject|touchingcolor|coloristouchingcolor|mousedown|keypressed))$/.test(op)?'条件':'値'):!b.previous?'先頭':b.next?'命令':'末尾';
         const args=[];
         for(const [key,item] of Object.entries(b.inputs)){
             const shadow=item.defaultShadow;
@@ -46,7 +46,7 @@ export async function dictionary({blocks},builtins,write){
         }
         list.push('- '+type+' `'+op+'` '+labels[op]+' ｜ '+(args.join(' ・ ')||'{}'));
     }
-    assert.equal(names.filter(k=>k.startsWith('b2s')).length,28);
+    assert.equal(names.filter(k=>k.startsWith('b2s')).length,34);
     const icons=Object.entries(patterns).map(([key,rows])=>'- '+key+' `'+rows.map(r=>r.toString(2).padStart(5,'0')).join('')+'`');
     assert.equal(icons.length,45);
     for(const [i,entries] of Object.entries(bySection)){

@@ -152,6 +152,7 @@ await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js'
 builtinExtensions.b2smusic = () => require('../extensions/b2smusic');
 class ExtensionManager {`));
 await cp('native-scratch/classroom.cjs',resolve(gui,'node_modules/scratch-vm/src/extensions/classroom.js'));
+await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','builtinExtensions.b2ssonar',text=>text.replace('class ExtensionManager {',`builtinExtensions.b2ssonar = () => require('../extensions/classroom').Sonar;\nclass ExtensionManager {`));
 await patch('node_modules/scratch-vm/src/extension-support/extension-manager.js','builtinExtensions.b2sradio',text=>text.replace('class ExtensionManager {',`
 builtinExtensions.b2sradio = () => require('../extensions/classroom').Radio;
 builtinExtensions.b2sscale = () => require('../extensions/classroom').Scale;

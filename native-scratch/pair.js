@@ -2,7 +2,7 @@ import {attachMore,isTMHat} from './more.js';
 import {classroom} from './radio.js';
 
 export function loadStandard(vm) {
-    for(const id of ['microbitMore','b2sradio','b2sscale','b2smusic']) {
+    for(const id of ['microbitMore','b2sradio','b2sscale','b2ssonar','b2smusic']) {
         if(!vm.extensionManager.isExtensionLoaded(id)) vm.extensionManager.loadExtensionIdSync(id);
     }
 }

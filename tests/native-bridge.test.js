@@ -33,3 +33,61 @@ test('annotated source is self-contained without baseline',()=>{
 test('reject arbitrary JavaScript and duplicate block IDs before mutation',()=>{
  for(const code of ['alert(1);','scratch.script({}, () => { fetch("url"); });','scratch.script({}, () => { let x = 1; });','scratch.script({}, () => { scratch.motion_movesteps({STEPS: 10}, {id:"x"}); scratch.motion_movesteps({STEPS: 20},{id:"x"}); });'])assert.throws(()=>compileCode(code,{schema}));
 });
+
+const tmMenus={
+ tm2scratch_whenReceived:'received_menu',
+ tm2scratch_isImageLabelDetected:'image_labels_menu',
+ tm2scratch_imageLabelConfidence:'image_labels_without_any_menu',
+ tm2scratch_whenReceivedSoundLabel:'received_sound_label_menu',
+ tm2scratch_isSoundLabelDetected:'sound_labels_menu',
+ tm2scratch_soundLabelConfidence:'sound_labels_without_any_menu'
+};
+function tmSchema(labels){
+ return opcode=>{
+  if(opcode.startsWith('tm2scratch_menu_')){
+   const key=opcode.slice('tm2scratch_menu_'.length);
+   return {menus:{[key]:labels},fields:{[key]:{name:key,value:labels[0]}},inputs:{}};
+  }
+  const key=tmMenus[opcode];
+  if(!key)return schema(opcode);
+  const shadow={opcode:'tm2scratch_menu_'+key,inputs:{},fields:{[key]:{name:key,value:labels[0]}}};
+  return {fields:{},inputs:{LABEL:{shadow}}};
+ };
+}
+test('TM class names compile before model load, survive export and re-import, and have source lines',()=>{
+ const opts={schema:tmSchema(['のどれか'])};
+ for(const opcode of Object.keys(tmMenus)){
+  const graph=compileCode('scratch.script({},()=>{\n scratch.'+opcode+'({LABEL:"マウス"});\n});',opts);
+  const hat=graph.blocks[graph.scripts[0]],input=hat.inputs.LABEL,label=graph.blocks[input.block];
+  assert.equal(label.opcode,'text');
+  assert.equal(label.fields.TEXT.value,'マウス');
+  assert.equal(label.parent,hat.id);
+  assert.equal(input.shadow,label.id);
+  assert.equal(graph.lines[label.id],2);
+  const source=exportCode(graph.blocks,graph.scripts);
+  const copy=compileCode(source,opts);
+  assert.deepEqual(JSON.parse(JSON.stringify(copy.blocks)),JSON.parse(JSON.stringify(graph.blocks)));
+ }
+});
+test('TM preserves available dropdown options and embedded reporters',()=>{
+ const opts={schema:tmSchema(['のどれか','スマホ'])};
+ for(const label of ['のどれか','スマホ']){
+  const g=compileCode('scratch.script({},()=>{scratch.tm2scratch_whenReceived({LABEL:"'+label+'"});});',opts);
+  const input=g.blocks[g.scripts[0]].inputs.LABEL;
+  assert.equal(g.blocks[input.shadow].opcode,'tm2scratch_menu_received_menu');
+  assert.equal(g.blocks[input.shadow].fields.received_menu.value,label);
+ }
+ const g=compileCode('scratch.script({},()=>{scratch.tm2scratch_whenReceived({LABEL:scratch.tm2scratch_getImageLabel({})});});',opts);
+ assert.equal(g.blocks[g.blocks[g.scripts[0]].inputs.LABEL.block].opcode,'tm2scratch_getImageLabel');
+});
+test('mistyped distance operator suggests the registered sonar command with matching input',()=>{
+ const defs={operator_or:{inputs:{OPERAND1:{},OPERAND2:{}}},b2ssonar_far:{inputs:{CM:{}}}};
+ assert.throws(()=>compileCode('scratch.script({},()=>{scratch.operator_far({CM:15});});',
+  {schema:op=>defs[op],knownOpcodes:Object.keys(defs)}),e=>e.suggestions[0]==='b2ssonar_far');
+});
+test('reject malformed literal micro:bit LED patterns with the input line',()=>{
+ const parseMatrix=value=>compileCode('scratch.script({},()=>{\n scratch.microbitMore_displayMatrix({MATRIX:"'+value+'"});});',
+  {schema:()=>({inputs:{MATRIX:{}},fields:{}})});
+ for(const bad of ['0'.repeat(24),'0'.repeat(26),'0'.repeat(24)+'2'])assert.throws(()=>parseMatrix(bad),/2行目.*25文字/);
+ assert.doesNotThrow(()=>parseMatrix('1010101110111110111010101'));
+});

@@ -13,7 +13,7 @@ try {
         await page.locator('#layouts div button').nth(id-1).click();
         await page.waitForSelector('body[data-view="'+id+'"]');
     };
-    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),9);
+    assert.equal(await page.locator("#layouts div button:not([hidden])").count(),10);
     await pick(3);
     await page.evaluate(async ()=>{
         const native = document.querySelector('iframe').contentWindow.scratchNative;
@@ -63,7 +63,7 @@ try {
             fields:{TEXT:{name:'TEXT',value:'0'}},shadow:true,topLevel:false});
         native.vm.emitWorkspaceUpdate();
     });
-    for (const [id,angle] of [[7,40],[8,140]]) {
+    for (const [id,angle] of [[7,40],[8,140],[10,80]]) {
         await pick(id);
         await page.evaluate(value=>{
             const x = 240+(runtime.ioDevices.video.mirror===false ? value : -value);
@@ -71,9 +71,16 @@ try {
         },angle);
         if (id===7) await page.click('#run');
         await page.waitForFunction(value=>document.querySelector('#port0 .servo output')?.value===value,angle+'°');
-        assert.equal(await page.locator('#panel').isVisible(),id===8);
-        assert.equal(await page.frameLocator('#scratch-frame').locator('[class*="gui_editor-wrapper_"]').isVisible(),id===7);
-        if (id===8) await page.waitForFunction(()=>document.querySelector('#panel .cm-content')?.textContent.includes('getNoseX'));
+        assert.equal(await page.locator('#panel').isVisible(),id!==7);
+        assert.equal(await page.frameLocator('#scratch-frame').locator('[class*="gui_editor-wrapper_"]').isVisible(),id!==8);
+        if (id===10) {
+            assert.ok(await page.locator('#resize').isVisible());
+            await page.click('#debug-toggle');
+            await page.waitForSelector('body[data-view="9"]');
+            await page.click('#debug-toggle');
+            await page.waitForSelector('body[data-view="10"]');
+        }
+        if (id!==7) await page.waitForFunction(()=>document.querySelector('#panel .cm-content')?.textContent.includes('getNoseX'));
         for (const size of ['小','中','大']) {
             await page.locator('#sizes button').getByText(size,{exact:true}).click();
             await page.waitForFunction(()=>{

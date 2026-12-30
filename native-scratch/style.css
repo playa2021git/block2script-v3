@@ -329,3 +329,36 @@ body[data-view="9"] #sprite {max-width:105px}
     body:is([data-view="7"],[data-view="8"]) #input-monitor:not([open]) {padding-block:4px;margin-block:5px}
 }
 .debug-history select {background:#243955;color:inherit;border:1px solid #4b627f;border-radius:6px;padding:5px}
+
+/* View 10: keep the real stage, editor and simulator mounted. */
+#layouts div > button:nth-child(10) {grid-column:1/-1}
+#layouts div > button:nth-child(10) b {padding:8px 4px}
+#layouts div > button:nth-child(10) b:nth-child(3) {background:#344664}
+#layouts div > button:nth-child(10) b:nth-child(2) {background:#315eab}
+@media(max-height:800px){
+    #layouts {padding-block:10px}
+    #layouts h2 {margin:0 0 6px}
+    #layouts div {gap:6px}
+    #layouts b {padding-block:10px}
+    #layouts span {margin:3px 0}
+}
+body[data-view="10"] main {overflow:auto}
+body[data-view="10"] #independent {display:none}
+body[data-view="10"] #scratch-frame {flex:1 1 720px;min-width:720px}
+body[data-view="10"] #resize {flex:none}
+body[data-view="10"] #panel {
+    flex:0 1 var(--all-code-width,clamp(310px,26vw,510px));
+    min-width:310px;max-width:none
+}
+body[data-view="10"] #board {order:2;flex:none;min-width:180px;max-width:23vw}
+body[data-view="10"] #board[data-size="large"] {max-width:max(180px,calc(100vw - 1036px))}
+body[data-view="10"] .panel-head b:not(.js) {display:none}
+body[data-view="10"] .panel-head {padding:6px 8px;gap:6px}
+body[data-view="10"] #validate {margin-left:auto}
+body[data-view="10"] #mode-controls {flex-wrap:wrap}
+body[data-view="10"] header .actions {overflow-x:auto;white-space:nowrap}
+body[data-view="10"] header .actions button {flex-shrink:0}
+@media(max-width:1400px){
+    body[data-view="10"] #board {max-width:18vw}
+    body[data-view="10"] .brand {display:none}
+}

@@ -4,6 +4,12 @@ import {referenceType} from './references.js';
 const clone=v=>structuredClone(v);
 const own=(o,k)=>Object.hasOwn(o,k);
 const primitive={math_number:'NUM',math_integer:'NUM',math_whole_number:'NUM',math_positive_number:'NUM',math_angle:'NUM',text:'TEXT',colour_picker:'COLOUR'};
+// TM2Scratch loads its class names only when the model runs. All six
+// label sockets accept reporters, including an ordinary Scratch text shadow.
+const modelLabelBlocks=new Set([
+ 'tm2scratch_whenReceived','tm2scratch_isImageLabelDetected','tm2scratch_imageLabelConfidence',
+ 'tm2scratch_whenReceivedSoundLabel','tm2scratch_isSoundLabelDetected','tm2scratch_soundLabelConfidence'
+]);
 const literalCode=v=>JSON.stringify(v);
 const method=opcode=>/^[a-zA-Z_$][\w$]*$/.test(opcode)?`scratch.${opcode}`:`scratch[${literalCode(opcode)}]`;
 const cleanMeta=b=>Object.fromEntries(Object.entries(b).filter(([k])=>!['opcode','inputs','fields','next','parent','topLevel','x','y','shadow'].includes(k)));
@@ -126,12 +132,25 @@ export function compileCode(code,{base={},schema=()=>null,knownOpcodes=[],uid=()
    else {
     const v=staticValue(value);
     if(v!==null){
-     const templateBlock=shadow&&result[shadow]?result[shadow]:template?.shadow;
+     let templateBlock=shadow&&result[shadow]?result[shadow]:template?.shadow;
+     if(key==='LABEL'&&modelLabelBlocks.has(opcode)&&typeof v==='string'&&templateBlock?.opcode?.startsWith('tm2scratch_menu_')){
+      const field=Object.keys(templateBlock.fields??{})[0];
+      const options=schema(templateBlock.opcode,{})?.menus?.[field];
+      // Keep real menu selections and existing saved shadows intact. A
+      // literal that isn't selectable yet must survive saving and reopening.
+      if(v.trim()&&!options?.includes(v)&&!(shadow&&templateBlock.fields?.[field]?.value===v)){
+       templateBlock={opcode:'text',inputs:{},fields:{}};
+      }
+     }
+     if(opcode==='microbitMore_displayMatrix'&&key==='MATRIX'&&!/^[01]{25}$/.test(String(v))){
+      fail(value,'MATRIX は 0 と 1 を横5マス×縦5行の順に並べた25文字で指定してください');
+     }
      const op=templateBlock?.opcode??(typeof v==='number'?'math_number':'text');
      const fieldName=primitive[op]??Object.keys(templateBlock?.fields??{})[0];
      if(!fieldName)fail(value,`${key} はブロック式で指定してください`);
      child=shadow??uid();const shadowBlock=templateBlock?clone(templateBlock):{opcode:op,fields:{},inputs:{}};
      Object.assign(shadowBlock,{id:child,parent:id,next:null,topLevel:false,shadow:true});shadowBlock.fields[fieldName]={...shadowBlock.fields[fieldName],name:fieldName,value:v};result[child]=shadowBlock;shadow=child;
+     lines[child]=value.loc.start.line;
     }
    }
    // Scratch reads a broadcast dropdown directly from the input's shadow.
@@ -156,6 +175,7 @@ export function compileCode(code,{base={},schema=()=>null,knownOpcodes=[],uid=()
  for(const n of ast.body){if(n.type==='EmptyStatement')continue;if(n.type!=='ExpressionStatement'||callName(n.expression)!=='script')fail(n,'scratch.script({x: 30, y: 30}, () => { ... }); の中にブロックを書いてください');const c=n.expression;if(c.arguments.length!==2)fail(n,'scriptには位置と命令の関数を指定してください');const pos=staticValue(c.arguments[0]);const id=callback(c.arguments[1],null);if(id){result[id].x=pos.x??30;result[id].y=pos.y??30;scripts.push(id);}}
  const reachable=new Set();function walk(id){if(!id||reachable.has(id))return;if(!result[id])throw new Error(`ブロック ${id} の接続が不正です`);reachable.add(id);const b=result[id];for(const i of Object.values(b.inputs)){walk(i.block);walk(i.shadow);}walk(b.next);}scripts.forEach(walk);
  for(const id of Object.keys(result))if(!reachable.has(id))delete result[id];
+ for(const b of Object.values(result))if(b.shadow&&lines[b.id]==null)lines[b.id]=lines[b.parent]??1;
  return {blocks:result,scripts,lines};
 }
 

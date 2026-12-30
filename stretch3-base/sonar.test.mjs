@@ -45,7 +45,7 @@ try {
             loaded:['microbitMore','b2sradio','b2sscale','b2ssonar','tm2scratch','posenet2scratch'].map(id=>vm.extensionManager.isExtensionLoaded(id)),
             stored:JSON.parse(vm.toJSON()).extensions};
     });
-    assert.deepEqual(start,{modes:9,loaded:[true,true,true,true,false,false],stored:[]});
+    assert.deepEqual(start,{modes:10,loaded:[true,true,true,true,false,false],stored:[]});
     await evaluate(()=>first.board.simulate());
     await page.frameLocator("#scratch-frame").getByText("超音波距離センサ",{exact:true}).first().click();
     await edit(await readFile('examples/sonar.b2s','utf8'));

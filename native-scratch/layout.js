@@ -289,11 +289,12 @@ export function setupLayouts(native) {
         resizeFrame();
     });
     const names = ['① 標準','② Scratch','③ 比較','④ Script','⑤ ブロック＋基板','⑥ Script＋基板',
-        '⑦ ブロック＋実行＋基板','⑧ Script＋実行＋基板','⑨ 動作チェック'];
+        '⑦ ブロック＋実行＋基板','⑧ Script＋実行＋基板','⑨ 動作チェック','⑩ 全部入り'];
     const previews = [['ブロック','実行','Script'],['ブロック','実行'],['ブロック','Script'],
         ['Script','実行'],['ブロック','基板'],['Script','基板'],
-        ['ブロック','実行','基板'],['Script','実行','基板'],['ブロック','診断','基板']];
-    function layout(id) {
+        ['ブロック','実行','基板'],['Script','実行','基板'],['ブロック','診断','基板'],
+        ['ブロック','実行','Script','基板']];
+    function layout(id, remember=true) {
         if (id > 4 && !board) return;
         if(id===9 && view!==9) previousView=view;
         view = id;
@@ -306,13 +307,13 @@ export function setupLayouts(native) {
         const code = ![2,5,7,9].includes(id);
         $('#panel').hidden = !code;
         $('#panel').style.display = code ? 'flex' : 'none';
-        $('#resize').hidden = id !== 1;
+        $('#resize').hidden = ![1,10].includes(id);
         $('#toggle').hidden = id > 2;
         $('#toggle').textContent = code ? 'パネルを隠す' : 'パネルを表示';
         dock.hidden = id < 5 && !radioVisible;
         $('#compact').hidden = id !== 3 || !board;
         document.body.classList.remove('compact');
-        $('#palette').hidden = ![3,7,9].includes(id);
+        $('#palette').hidden = ![3,7,9,10].includes(id);
         doc.body.classList.toggle('compare',id === 3);
         doc.body.classList.toggle('combined',id===1);
         style.textContent = `
@@ -326,11 +327,11 @@ export function setupLayouts(native) {
             .compare .blocklyFlyoutScrollbar {visibility:hidden}
             .b2s-debug-focus > .blocklyPath {stroke:#ffc72c!important;stroke-width:5px!important}
             ${id===9 ? 'body:not(.debug-stage) [class*="gui_stage-and-target-wrapper_"]{display:none!important}' : ''}
-            ${id === 7 || id === 9 ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
+            ${[7,9,10].includes(id) ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
         ` + ([3,5].includes(id) ? '[class*="gui_stage-and-target-wrapper_"]{display:none!important}' :
             [4,8].includes(id) ? '[class*="gui_editor-wrapper_"]{display:none!important}' : '');
         requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize')));
-        if(id!==9) try { localStorage.setItem('b2s.v3.view',id); } catch {}
+        if(remember && id!==9) try { localStorage.setItem('b2s.v3.view',id); } catch {}
     }
     names.forEach((name,index)=>{
         const button = document.createElement('button');
@@ -339,7 +340,7 @@ export function setupLayouts(native) {
         button.onclick = ()=>{
             $('#layouts').close();
             layout(index+1);
-            if (index >= 4 && index < 8 && board.mode === 'idle') $('#connection').showModal();
+            if (index >= 4 && index !== 8 && board.mode === 'idle') $('#connection').showModal();
         };
         $('#layouts div').append(button);
     });
@@ -372,6 +373,7 @@ export function setupLayouts(native) {
     const sizes = [...dock.querySelectorAll('#sizes button')];
     sizes.forEach((button,index)=>button.onclick = ()=>{
         dock.style.width = ['180px','300px','420px'][index];
+        dock.dataset.size = ['small','medium','large'][index];
         sizes.forEach(item=>item.setAttribute('aria-pressed',item===button));
         frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize'));
     });
@@ -471,7 +473,7 @@ export function setupLayouts(native) {
     const labels = {idle:'○ 未接続',virtual:'🔵 仮想のみ',connecting:'🟡 同期確認中',sync:'🟢 実機同期中',lost:'🔴 接続切れ'};
     let saved = 1;
     try { saved = Number(localStorage.getItem('b2s.v3.view')) || 1; } catch {}
-    layout([1,2,3,4].includes(saved) ? saved : 1);
+    layout([1,2,3,4].includes(saved) ? saved : 1, false);
     let targets;
     function refreshBoard() {
         if (!controls.isConnected) {debugging(false);return clearInterval(timer);}
@@ -495,7 +497,7 @@ export function setupLayouts(native) {
             $('#link').hidden = false;
             $('#compact').hidden = view !== 3;
             for (const item of document.querySelectorAll('#layouts button')) item.hidden = false;
-            if ([5,6,7,8].includes(saved) && view === 1) layout(saved);
+            if ([5,6,7,8,10].includes(saved) && view === 1) layout(saved);
         }
         board.poll();
         refreshPair();

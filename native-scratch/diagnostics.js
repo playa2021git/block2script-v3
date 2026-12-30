@@ -27,8 +27,11 @@ export function unknownCommands(ast,{knownOpcodes,schema}){
     const keys=args?.type==='ObjectExpression'?args.properties.filter(p=>p.type==='Property'&&!p.computed).map(p=>p.key.name??p.key.value):[];
     let candidates=suggestNames(opcode,knownOpcodes);
     if(keys.length&&schema){
-     const compatible=candidates.filter(name=>{const def=schema(name,{});return def&&keys.every(key=>Object.hasOwn(def.inputs??{},key)||Object.hasOwn(def.fields??{},key));});
-     if(compatible.length)candidates=compatible;
+     // A correct operation under the wrong extension (e.g. operator_far).
+     const suffix=opcode.slice(opcode.indexOf('_'));
+     const matches=suffix.startsWith('_')?knownOpcodes.filter(n=>n.slice(n.indexOf('_'))===suffix):[];
+     const compatible=[...new Set([...matches,...candidates])].filter(name=>{const def=schema(name,{});return def&&keys.every(key=>Object.hasOwn(def.inputs??{},key)||Object.hasOwn(def.fields??{},key));});
+     if(compatible.length)candidates=compatible.slice(0,3);
     }
     if(!groups.has(opcode))groups.set(opcode,{opcode,lines:[],suggestions:candidates});
     const group=groups.get(opcode);group.lines.push(node.loc.start.line);

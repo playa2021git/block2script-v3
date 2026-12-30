@@ -75,6 +75,17 @@ try {
         assert.equal(await page.frameLocator('#scratch-frame').locator('[class*="gui_editor-wrapper_"]').isVisible(),id!==8);
         if (id===10) {
             assert.ok(await page.locator('#resize').isVisible());
+            await page.waitForFunction(()=>{
+                const doc=document.querySelector('#scratch-frame').contentDocument;
+                const workspace=doc.querySelector('.injectionDiv').getBoundingClientRect();
+                const flyout=doc.querySelector('.blocklyFlyout');
+                return workspace.left<0 && doc.defaultView.getComputedStyle(flyout).visibility==='hidden' &&
+                    doc.querySelector('[class*="stage-header_stage-size-toggle-group_"] button')?.getAttribute('aria-pressed')==='true';
+            });
+            await page.click('#palette');
+            await page.waitForFunction(()=>document.querySelector('#scratch-frame').contentDocument
+                .querySelector('.injectionDiv').getBoundingClientRect().left>=0);
+            await page.click('#palette');
             await page.click('#debug-toggle');
             await page.waitForSelector('body[data-view="9"]');
             await page.click('#debug-toggle');

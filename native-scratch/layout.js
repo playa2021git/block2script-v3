@@ -294,9 +294,24 @@ export function setupLayouts(native) {
         ['Script','実行'],['ブロック','基板'],['Script','基板'],
         ['ブロック','実行','基板'],['Script','実行','基板'],['ブロック','診断','基板'],
         ['ブロック','実行','Script','基板']];
+    // The VM keeps Blockly's flyout gutter even with visibility:hidden.
+    // Give that space back to the canvas without moving any project blocks.
+    let restoreLargeStage=false;
+    function stageSizes(){
+        return doc.querySelectorAll('[class*="stage-header_stage-size-toggle-group_"] button');
+    }
+    function updatePalette(hidden){
+        doc.body.classList.toggle('compare',hidden);
+        const button=$('#palette');
+        button.textContent=view===10 ? (hidden?'ブロック選択を表示':'ブロック選択を隠す') : 'ブロック選択';
+        button.setAttribute('aria-pressed',String(!hidden));
+        if(view===10)resizeFrame();
+    }
     function layout(id, remember=true) {
         if (id > 4 && !board) return;
         if(id===9 && view!==9) previousView=view;
+        const enteringAll=id===10 && view!==10;
+        const leavingAll=view===10 && id!==10;
         view = id;
         debugButton.textContent=id===9?'診断を終了':'動作チェック';
         debugButton.setAttribute('aria-pressed',id===9);
@@ -314,7 +329,19 @@ export function setupLayouts(native) {
         $('#compact').hidden = id !== 3 || !board;
         document.body.classList.remove('compact');
         $('#palette').hidden = ![3,7,9,10].includes(id);
-        doc.body.classList.toggle('compare',id === 3);
+        if(enteringAll){
+            const [small,large]=stageSizes();
+            restoreLargeStage=large?.getAttribute('aria-pressed')==='true';
+            if(restoreLargeStage)small?.click();
+            const flyout=doc.querySelector('.injectionDiv > .blocklyFlyout');
+            const width=flyout && flyout.getBoundingClientRect().right-flyout.parentElement.getBoundingClientRect().left;
+            doc.body.style.setProperty('--b2s-gutter',Math.max(0,Math.min(280,(width||300)-32))+'px');
+        }else if(leavingAll){
+            if(restoreLargeStage)stageSizes()[1]?.click();
+            restoreLargeStage=false;
+            doc.body.style.removeProperty('--b2s-gutter');
+        }
+        updatePalette(id===3 || id===10);
         doc.body.classList.toggle('combined',id===1);
         style.textContent = `
             html,body,body > div[class*="index_app_"] {min-width:0!important}
@@ -325,6 +352,7 @@ export function setupLayouts(native) {
             .combined.radio-board [class*="gui_editor-wrapper_"] {flex:1 1 0!important;min-width:0}
             .compare .blocklyFlyout,.compare .blocklyToolboxDiv,
             .compare .blocklyFlyoutScrollbar {visibility:hidden}
+            ${id===10 ? '.compare [class*="gui_blocks-wrapper_"] .injectionDiv{left:calc(0px - var(--b2s-gutter))!important;width:calc(100% + var(--b2s-gutter))!important}' : ''}
             .b2s-debug-focus > .blocklyPath {stroke:#ffc72c!important;stroke-width:5px!important}
             ${id===9 ? 'body:not(.debug-stage) [class*="gui_stage-and-target-wrapper_"]{display:none!important}' : ''}
             ${[7,9,10].includes(id) ? '[class*="gui_editor-wrapper_"]{flex:1 1 0!important;min-width:0}' : ''}
@@ -344,7 +372,7 @@ export function setupLayouts(native) {
         };
         $('#layouts div').append(button);
     });
-    $('#palette').onclick = ()=>doc.body.classList.toggle('compare');
+    $('#palette').onclick = ()=>updatePalette(!doc.body.classList.contains('compare'));
     $('#toggle').onclick = ()=>layout(view === 1 ? 2 : 1);
     $('#choose').onclick = ()=>$('#layouts').showModal();
     $('#run').onclick = ()=>{
